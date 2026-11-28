@@ -41,16 +41,20 @@ export function makeTeamAppointment(plan,event,directory,now=Date.now()){
     teamProgress:{team:wantsTeam(plan.kind)?'waiting':'not_requested',driver:wantsDriver(plan.kind)?'waiting':'not_requested'}};
 }
 
-export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=()=>false){
+export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=()=>false,checkNow=false){
   const progress={...job.teamProgress};
   const steps={...job.teamSteps};
   const phase=['team','driver'].find(key=>['waiting','unconfirmed'].includes(progress[key]));
   if(!phase||paused())return;
   const start=Date.parse(job.startUtc);
-  const state=(status,note)=>store.updateTeam(job.id,status,note,progress,steps);
+  const active=()=>{
+    const current=store.get(job.id);
+    return current?.revision===job.revision?current:null;
+  };
+  const state=(status,note)=>{if(active())store.updateTeam(job.id,status,note,progress,steps);};
   let currentStep;
   const report=(key,result)=>{
-    const live=store.get(job.id);
+    const live=active();
     if(phase!=='team'||!stepNames[key]||!ready(live?.status)||paused())return;
     currentStep=key;
     steps[key]=result;
@@ -64,24 +68,24 @@ export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=(
     else state('succeeded',job.bookingMode==='team_then_join'?'整队报名和本人加入均已确认。':description+'已确认。');
   };
   if(job.status==='uncertain'){
-    try{if(await adapter.verify(job,phase))confirm();}catch{/* Pending evidence stays pending. */}
+    try{if(await adapter.verify(job,phase)&&active()?.status==='uncertain')confirm();}catch{/* Pending evidence stays pending. */}
     return;
   }
-  if(!ready(job.status)||now()<teamCheckFrom(job))return;
+  if(!ready(active()?.status)||(now()<teamCheckFrom(job)&&(!checkNow||job.registrationKind==='confirmed')))return;
   if(now()>=start){state('expired','已到目标场次开赛时间，剩余步骤未提交。');return;}
   if(job.status==='waiting')state('waiting',description+'正在核对 iRacing 报名窗口。');
   let prepared;
-  try{prepared=await adapter.prepare(job,phase,()=>!paused()&&ready(store.get(job.id)?.status)&&now()<start,report);}
+  try{prepared=await adapter.prepare(job,phase,()=>!paused()&&ready(active()?.status)&&now()<start,report);}
   catch(error){
     if(error.code==='TEAM_WINDOW_WAIT'){
-      if(ready(store.get(job.id)?.status))state('waiting',error.message);
+      if(ready(active()?.status))state('waiting',error.message);
       return 'window_pending';
     }
     if(currentStep&&steps[currentStep]==='checking')steps[currentStep]='blocked';
-    if(ready(store.get(job.id)?.status))state('blocked',description+'等待核对：'+error.message);
+    if(ready(active()?.status))state('blocked',description+'等待核对：'+error.message);
     return;
   }
-  if(!ready(store.get(job.id)?.status)||paused())return;
+  if(!ready(active()?.status)||paused())return;
   if(prepared.confirmed){confirm();return;}
   if(now()>=start){state('expired','已到目标场次开赛时间，剩余步骤未提交。');return;}
   progress[phase]='unconfirmed';

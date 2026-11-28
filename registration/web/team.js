@@ -312,6 +312,18 @@
     renderCalendar(visible,entry);
     showSlot();
   }
+  let selectedTeamSlot,selectedIsTeamRace=false;
+  function refreshBookingActions(){
+    const now=Date.now(),start=Date.parse(selectedTeamSlot?.startUtc);
+    const canSchedule=selectedIsTeamRace&&now<start;
+    const published=selectedTeamSlot?.registrationKind==='confirmed';
+    const checkAt=published?Date.parse(selectedTeamSlot.registrationOpenUtc):start-3600000;
+    const canCheck=canSchedule&&(now>=checkAt||(teamImmediateCheck&&!published));
+    el('team-schedule').disabled=!canSchedule;
+    el('team-check-now').disabled=!canCheck;
+    el('team-check-now-note').textContent=canSchedule&&!canCheck?'报名检查时间还未到，可以先预约。':
+      '「立即检查并报名」会核对 iRacing 的开放状态。尚未开放时，助手会保留预约并继续等待。';
+  }
   function showSlot(){
     const box=el('race-time-summary'),entry=catalog?.series.find(x=>x.name===input('series').value);
     const slot=raceSlots(entry).find(x=>slotKey(x)===input('localStart').value);
@@ -320,7 +332,9 @@
     const canSchedule=entry?.teamRace===true&&Date.parse(slot?.startUtc)>now;
     target.textContent=slot?entry.name+' · '+slot.startLabel+' 开赛（多伦多）':'先在周历选择要预约的场次。';
     if(slot&&!canSchedule)target.append(element('small',entry.teamRace===false?' · 此场次可在 iRacing 手动报名。':!slot.startUtc?' · 需先核对开赛时间。':Date.parse(slot.startUtc)<=now?' · 该场次已开赛。':' · 需先核对车队赛事资格。'));
-    el('team-schedule').disabled=!canSchedule;
+    selectedTeamSlot=slot;
+    selectedIsTeamRace=entry?.teamRace===true;
+    refreshBookingActions();
     const earlier=entry?.slotDetails?.find(x=>Date.parse(x.startUtc)<Date.parse(slot?.startUtc)&&
       now>=Date.parse(x.registrationOpenUtc)&&now<Date.parse(x.startUtc));
     if(earlier)target.append(element('small',' · 较早的 '+earlier.startLabel+' 场已到预计报名时段。要约这场，请在周历改选。'));
@@ -417,10 +431,13 @@
   scan(el('members-scan'),async()=>{members=await api('/api/team-options/members',{teamId:input('teamId').value,teamName:input('teamName').value});renderMembers();});
 
   function showMode(){
-    const kind=input('kind').value;
-    document.getElementById('team-register-fields').hidden=kind==='join_team';
-    el('team-auto-join-option').hidden=kind==='join_team';
-    el('team-join-fields').hidden=kind==='team_registration'&&!el('team-auto-join').checked;
+    const joinOnly=input('kind').value==='join_team';
+    const autoJoin=el('team-auto-join').checked;
+    el('team-register-fields').hidden=joinOnly;
+    el('team-auto-join-option').hidden=joinOnly;
+    el('team-join-fields').hidden=!joinOnly&&!autoJoin;
+    el('team-submit-mode').textContent=joinOnly?'本次预约只登记本人，适用于已报名的车队。':
+      autoJoin?'本次预约先提交整队报名，确认成功后再自动登记本人。':'本次预约只提交整队报名。';
     if(catalog)renderMembers();
   }
 
@@ -447,12 +464,13 @@
 
   let displayedAppointments='';
   window.renderTeamAppointments=jobs=>{
-    const box=el('team-appointments');
+    refreshBookingActions();
+    const box=el('team-appointment-list');
     const signature=JSON.stringify([jobs,Math.floor(Date.now()/10000)]);
     if(signature===displayedAppointments)return;
     displayedAppointments=signature;
     box.replaceChildren();
-    if(!jobs.length)box.append(element('p','还没有车队预约。','hint'));
+    if(!jobs.length)box.append(element('p','这里还没有车队预约。通过助手报名后，回这里核对报名和退赛状态。','hint'));
     for(const job of jobs){
       const item=element('div',undefined,'team-phase');
       item.append(element('strong',fmt(job.startUtc)+' · '+job.series+' · '+(statuses[job.status]||job.status)));
@@ -490,27 +508,46 @@
       }
       item.append(element('p',job.note));
       if(withdrawal&&job.status!=='withdrawn')item.append(element('p',withdrawal.message,'hint'));
-      const verifyWithdrawal=['personal_submitting','personal_unconfirmed','team_submitting','team_unconfirmed'].includes(withdrawal?.state);
+      const verifyTeam=['team_submitting','team_unconfirmed'].includes(withdrawal?.state);
+      const verifyPersonal=['personal_submitting','personal_unconfirmed'].includes(withdrawal?.state);
       const inWithdrawWindow=Date.now()<Date.parse(job.startUtc)-120000;
-      if(job.teamProgress.team==='confirmed'&&job.status!=='withdrawn'&&(inWithdrawWindow||verifyWithdrawal)){
-        const control=element('button',verifyWithdrawal?'核对整队退出结果':'退出整队报名','ghost');
-        control.type='button';
+      const verifyWithdrawal=verifyTeam||(inWithdrawWindow&&verifyPersonal);
+      const withdrawn=job.status==='withdrawn';
+      const teamConfirmed=job.teamProgress.team==='confirmed';
+      const canCancel=!withdrawal&&['waiting','blocked'].includes(job.status);
+      const canResolve=!withdrawal&&job.status==='uncertain';
+      const controls=element('div',undefined,'team-withdraw');
+      const control=element('button',withdrawn?'已退出整队':verifyWithdrawal?'核对整队退出结果':'退出整队报名','ghost');
+      control.type='button';
+      control.disabled=withdrawn||!teamConfirmed||(!inWithdrawWindow&&!verifyTeam);
+      const reason=element('p',withdrawn?'iRacing 已确认整队退出。':job.bookingMode==='join_team'?'这张单只预约了本人登记。':
+        !teamConfirmed?'整队报名确认后，这里才可操作。'+(canCancel?'可在下方取消仍未提交的预约。':''):
+        verifyWithdrawal?'助手会继续核对上次退出的结果。':!inWithdrawWindow?'助手的退赛窗口已关闭，请在 iRacing 查看该场次。':
+        '距开赛还有两分钟以上时可申请退出。车队权限和队员状态由 iRacing 核对。','hint');
+      reason.id='team-withdraw-status-'+job.id;
+      control.setAttribute('aria-describedby',reason.id);
+      if(!control.disabled){
         control.onclick=()=>{
           if(!verifyWithdrawal&&!window.confirm('退出 '+fmt(job.startUtc)+' 场 · '+job.teamName+'？若已登记本人，也会先退出本人的车手登记。'))return;
           void act(async()=>{
-            const result=await api('/api/team-appointments/withdraw',{id:job.id,confirmed:true});
-            if(result.status!=='withdrawn')throw Error(result.teamWithdrawal?.message||'退出结果待核对，请查看 iRacing。');
+            const feedback=el('team-withdraw-feedback');
+            feedback.hidden=false;
+            feedback.textContent='正在核对 '+fmt(job.startUtc)+' '+job.series+' 的退赛状态…';
+            try{
+              const result=await api('/api/team-appointments/withdraw',{id:job.id,confirmed:true});
+              if(result.status!=='withdrawn')throw Error(result.teamWithdrawal?.message||'退出结果待核对，请查看 iRacing。');
+              feedback.textContent=fmt(job.startUtc)+' '+job.series+' · 已确认整队退出。';
+            }catch(error){feedback.textContent=error.message;throw error;}
           },'整队已退出。');
         };
-        item.append(control);
-        if(!verifyWithdrawal)item.append(element('p','可申请退出至赛前两分钟，团队管理员权限及队员状态以 iRacing 为准。','hint'));
       }
-      if(!withdrawal&&['waiting','blocked','uncertain'].includes(job.status)){
-        const confirm=job.status==='uncertain';
-        const control=element('button',confirm?'我已核实，结束跟踪':'取消预约','ghost');
-        control.type='button';
-        control.onclick=()=>act(()=>api(confirm?'/api/resolve':'/api/cancel',{id:job.id,confirmed:confirm}),confirm?'已结束跟踪。':'已取消剩余预约步骤。');
-        item.append(control);
+      controls.append(control,reason);
+      item.append(controls);
+      if(canCancel||canResolve){
+        const cancel=element('button',canResolve?'我已核实，结束跟踪':'取消预约','ghost');
+        cancel.type='button';
+        cancel.onclick=()=>act(()=>api(canResolve?'/api/resolve':'/api/cancel',{id:job.id,confirmed:canResolve}),canResolve?'已结束跟踪。':'已取消剩余预约步骤。');
+        controls.append(cancel);
       }
       box.append(item);
     }
@@ -551,6 +588,7 @@
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(fields.disabled)return;
+    const checkNow=event.submitter===el('team-check-now');
     const data=Object.fromEntries(new FormData(form));
     if(data.kind==='team_registration'&&el('team-auto-join').checked)data.kind='team_then_join';
     data.rosterEntries=data.rosterEntries.split(/[\n,，]+/).map(s=>s.trim()).filter(Boolean)
@@ -563,10 +601,11 @@
     try{
       const plan=await api('/api/team-plan',data);
       display(plan);
-      if(event.submitter===el('team-schedule')){
-        const job=await api('/api/team-appointments',{revision:plan.revision,confirmed:true});
-        result.textContent='车队预约 · '+job.startLabel+' 开赛（多伦多） · '+(statuses[job.status]||job.status)+' · '+job.note;
+      if(checkNow||event.submitter===el('team-schedule')){
+        const job=await api('/api/team-appointments',{revision:plan.revision,confirmed:true,checkNow});
+        result.textContent=(checkNow?'已请求立即检查报名 · ':'车队预约 · ')+job.startLabel+' 开赛（多伦多） · '+(statuses[job.status]||job.status)+' · '+job.note;
         await load();
+        el('team-appointments-heading').focus();
       }
     }
     catch(error){result.textContent=error.message;}

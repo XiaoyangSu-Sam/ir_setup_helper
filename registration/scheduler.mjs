@@ -9,6 +9,7 @@ export function matchesRule(rule,startUtc){
 export function makeJob(snapshot,session,mode,ruleId=null){return {...session,series:SERIES,car:CAR,kind:'individual',season:snapshot.season,track:snapshot.track,mode,ruleId,createdAt:new Date().toISOString()};}
 export class Scheduler{
   constructor(store,adapter,now=()=>Date.now(),teamAdapter=null){this.store=store;this.adapter=adapter;this.now=now;this.running=false;this.lastError=null;this.teamAdapter=teamAdapter;this.teamWindowProbes=new Map();this.recovery=new Recovery(store,adapter,()=>this.now());}
+  immediateTeams=new Map();
   get paused(){return this.store.isPaused();}
   pause(){this.store.setPaused(true);}
   resume(){if(this.running)throw Error('仍有操作正在结束，请稍后恢复');this.store.setPaused(false);}
@@ -41,7 +42,11 @@ export class Scheduler{
       this.running=false;
     }
   }
-  async tick(){
+  async tick(checkTeamId){
+    if(checkTeamId){
+      const requested=this.store.get(checkTeamId);
+      if(requested?.kind==='team_appointment')this.immediateTeams.set(checkTeamId,requested.revision);
+    }
     if(this.running||this.paused)return;this.running=true;
     try{
       const now=this.now();
@@ -51,6 +56,9 @@ export class Scheduler{
       }
       let jobs=individual().filter(j=>['waiting','blocked','uncertain'].includes(j.status));
       const team=this.store.active().filter(j=>j.kind==='team_appointment'&&!j.teamWithdrawal);
+      const readyTeam=team.filter(j=>['waiting','blocked'].includes(j.status));
+      for(const [id,revision] of this.immediateTeams)
+        if(!team.some(j=>j.id===id&&j.revision===revision))this.immediateTeams.delete(id);
       const rules=this.store.rules().filter(r=>r.enabled);
       // An uncertain registration blocks new submissions until explicitly resolved.
       const uncertain=[...jobs,...team].find(j=>j.status==='uncertain');
@@ -65,9 +73,17 @@ export class Scheduler{
         return;
       }
       for(const [id,next] of this.teamWindowProbes)if(now>=next)this.teamWindowProbes.delete(id);
-      const dueTeam=team.find(j=>['waiting','blocked'].includes(j.status)&&now>=teamCheckFrom(j)&&!this.teamWindowProbes.has(j.id));
+      const requestedTeam=readyTeam.find(j=>this.immediateTeams.has(j.id));
+      const dueTeam=requestedTeam||readyTeam.find(j=>now>=teamCheckFrom(j)&&!this.teamWindowProbes.has(j.id));
       if(dueTeam&&this.teamAdapter){
-        const result=await runTeamAppointment(this.store,this.teamAdapter,dueTeam,this.now,()=>this.paused);
+        const checkNow=this.immediateTeams.has(dueTeam.id);
+        const result=await runTeamAppointment(this.store,this.teamAdapter,dueTeam,this.now,()=>this.paused,checkNow);
+        if(checkNow&&this.immediateTeams.get(dueTeam.id)===dueTeam.revision){
+          const current=this.store.get(dueTeam.id);
+          const driverNext=dueTeam.teamProgress.team==='waiting'&&current?.status==='waiting'&&
+            current.teamProgress.team==='confirmed'&&current.teamProgress.driver==='waiting';
+          if(!current||current.revision!==dueTeam.revision||(current.status!=='uncertain'&&!driverNext))this.immediateTeams.delete(dueTeam.id);
+        }
         if(result!=='window_pending')return;
         this.teamWindowProbes.set(dueTeam.id,this.now()+30000);
       }

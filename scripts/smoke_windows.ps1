@@ -98,6 +98,9 @@ try {
             if ($console.Content -notmatch '(?s)<details class="panel" id="team-sheet" open>.*?<details class="panel" id="ordinary-races">') {
                 throw 'The registration console must show team booking first and collapse ordinary races.'
             }
+            if ($console.Content -notmatch '(?s)href="#team-appointments".*?id="team-auto-join".*?id="team-schedule".*?id="team-check-now".*?id="team-appointments"') {
+                throw 'The registration console must link to withdrawals and show the personal Register option by booking.'
+            }
             if ((Invoke-WebRequest "$service/_stcore/health" -TimeoutSec 5).StatusCode -ne 200) {
                 throw 'The two installed services could not run together.'
             }

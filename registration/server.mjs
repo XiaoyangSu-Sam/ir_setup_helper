@@ -195,7 +195,7 @@ async function navigateClient(skipInitialRead=false){
     catch(e){if(i===3)throw e;await delay(1000);}
   }
 }
-function executionState(){return {paused:scheduler.paused,draining:scheduler.paused&&scheduler.running,autoRecovery:true,recovering:scheduler.recovery.running,recoveryHint:recoveryHint(store,{paused:scheduler.paused,running:scheduler.recovery.running})};}
+function executionState(){return {teamImmediateCheck:true,paused:scheduler.paused,draining:scheduler.paused&&scheduler.running,autoRecovery:true,recovering:scheduler.recovery.running,recoveryHint:recoveryHint(store,{paused:scheduler.paused,running:scheduler.recovery.running})};}
 async function diagnostics(){
   const checks=[{name:'助手后台',state:'ok',detail:'本机服务已连接 · '+VERSION},{name:'数据目录可写',state:await writableCheck(data)?'ok':'error',detail:'若失败：将完整文件夹解压到个人可写目录，不要在 ZIP 中运行。'}];
   if(scheduler.running||scanningTeams||navigating||store.active().length)checks.push({name:'iRacing 客户端',state:'manual',detail:'有进行中的任务或操作，暂不读取客户端。等任务结束后再次检查。'});
@@ -280,9 +280,10 @@ const server=http.createServer(async(req,res)=>{
       if(readTeamPlan(store.db).revision!==plan.revision)throw Error('准备单已更新，请重新核对。');
       const known=teams?.teams?.filter(t=>t.name===plan.teamName);
       if(known?.length!==1||known[0].id!==plan.teamId)throw Error('请重新扫描我的车队，核对车队名称和 Team ID。');
+      if(scanningTeams||navigating)throw Error('iRacing 正在读取页面，请稍后再提交预约。');
       const job=store.addTeam(makeTeamAppointment(plan,available.series.find(e=>e.name===plan.series),directory));
       send(res,200,job);
-      void scheduler.tick();
+      void scheduler.tick(b.checkNow===true&&['waiting','blocked'].includes(job.status)?job.id:undefined);
       return;
     }
     if(path==='/api/team-appointments/withdraw'){
@@ -324,7 +325,7 @@ const server=http.createServer(async(req,res)=>{
       const job=store.add(makeJob(s,session,b.mode));
       send(res,200,job);void scheduler.tick();return;
     }
-    if(path==='/api/cancel')return send(res,200,store.cancel(b.id));
+    if(path==='/api/cancel')return send(res,200,store.cancel(b.id,readTeamPlan(store.db).revision));
     if(path==='/api/resolve'){if(b.confirmed!==true)throw Error('请先自行核实 iRacing 客户端');return send(res,200,store.resolve(b.id));}
     if(path==='/api/rules')return send(res,200,{id:store.addRule(b)});
     if(path==='/api/rules/disable'){store.disableRule(b.id);return send(res,200,{ok:true});}

@@ -45,6 +45,7 @@ export class Store{
     if(!existing)return this.add(job);
     const saved=this.get(existing.id);
     if(saved.status==='cancelled'&&!Object.values(saved.teamProgress).some(x=>x==='confirmed')){
+      if(!(job.revision>(saved.cancelledThroughRevision??saved.revision??0)))return saved;
       this.db.prepare('UPDATE jobs SET payload=? WHERE id=?').run(JSON.stringify({...job,appVersion:VERSION}),saved.id);
       return this.set(saved.id,'waiting','已重新保存车队预约。');
     }
@@ -92,7 +93,21 @@ export class Store{
     this.db.prepare('UPDATE jobs SET status=?,note=?,updated=? WHERE id=?').run(status,note,new Date().toISOString(),id);
     this.event(id,status,note);return this.get(id);
   }
-  cancel(id){const j=this.get(id);if(!j)throw Error('任务不存在');if(!['waiting','blocked'].includes(j.status))throw Error('任务已经执行或正在核实，不能当作未执行任务取消');return this.set(id,'cancelled','已取消预约；没有执行退赛');}
+  cancel(id,planRevision=0){
+    const job=this.get(id);
+    if(!job)throw Error('任务不存在');
+    if(!['waiting','blocked'].includes(job.status))throw Error('任务已经执行或正在核实，不能当作未执行任务取消');
+    const cancel=()=>this.set(id,'cancelled','已取消预约；没有执行退赛');
+    if(job.kind!=='team_appointment')return cancel();
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      this.db.prepare("UPDATE jobs SET payload=json_set(payload,'$.cancelledThroughRevision',?) WHERE id=?")
+        .run(Math.max(job.revision??0,planRevision),id);
+      const cancelled=cancel();
+      this.db.exec('COMMIT');
+      return cancelled;
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
+  }
   resolve(id){const j=this.get(id);if(!j||j.status!=='uncertain')throw Error('只有结果待核实的任务可以结束跟踪');return this.set(id,'reviewed','用户已自行核实客户端并结束跟踪；不代表报名成功，没有执行退赛');}
   rules(){return this.db.prepare('SELECT * FROM rules ORDER BY rowid DESC').all();}
   addRule({weekday,time,mode}){if(!Number.isInteger(weekday)||weekday<0||weekday>6||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!['verify','live'].includes(mode))throw Error('每周预约参数不正确');const id=randomUUID();this.db.prepare('INSERT INTO rules VALUES(?,?,?,?,1)').run(id,weekday,time,mode);return id;}

@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {makeTeamAppointment, runTeamAppointment,teamCheckFrom} from '../../registration/team-appointment.mjs';
+const runtime=process.env.IR_REGISTRATION_TEST_RUNTIME;
+const {Scheduler}=runtime?await import(pathToFileURL(resolve(runtime,'scheduler.mjs'))):{};
+const {Store}=runtime?await import(pathToFileURL(resolve(runtime,'store.mjs'))):{};
 
 const startUtc='2026-11-28T07:00:00.000Z';
 const registrationOpenUtc='2026-11-28T06:00:00.000Z';
@@ -38,6 +43,7 @@ test('appointment freezes the official slot and checks roster, ownership identit
 test('waits for the published window then confirms both phases in order',async()=>{
   const f=fixture();
   await runTeamAppointment(f.store,f.adapter,f.job,()=>earlier);
+  await runTeamAppointment(f.store,f.adapter,f.job,()=>earlier,()=>false,true);
   assert.deepEqual(f.calls,[]);
   await runTeamAppointment(f.store,f.adapter,f.job,()=>within);
   assert.equal(f.job.status,'waiting');
@@ -101,6 +107,20 @@ test('join-only submits only the driver identity and team-only never joins',asyn
   }
 });
 
+test('a late receipt cannot override an ended review',async()=>{
+  let verifies=0;
+  const f=fixture({verify:async()=>{
+    if(++verifies===1)return false;
+    f.store.updateTeam(f.job.id,'reviewed','reviewed',f.job.teamProgress);
+    return true;
+  }});
+  await runTeamAppointment(f.store,f.adapter,f.job,()=>within);
+  assert.equal(f.job.status,'uncertain');
+  await runTeamAppointment(f.store,f.adapter,f.job,()=>within);
+  assert.equal(f.job.status,'reviewed');
+  assert.equal(f.job.teamProgress.driver,'waiting');
+});
+
 test('pre-submit failure or cancellation cannot click',async()=>{
   const f=fixture({prepare:async()=>{throw Error('wrong slot');}});
   await runTeamAppointment(f.store,f.adapter,f.job,()=>within);
@@ -113,4 +133,96 @@ test('pre-submit failure or cancellation cannot click',async()=>{
   await runTeamAppointment(g.store,g.adapter,g.job,()=>within);
   assert.equal(g.job.status,'cancelled');
   assert.deepEqual(g.calls,[]);
+});
+
+function schedulerFixture(overrides){
+  const f=fixture(overrides);
+  const store={...f.store,isPaused:()=>false,rules:()=>[],active:()=>[{...f.job,registrationKind:'unknown',registrationOpenUtc:null}]};
+  return {...f,scheduler:new Scheduler(store,null,()=>earlier,f.adapter)};
+}
+
+test('a requested immediate check waits for the running operation then confirms both team phases',{skip:!Scheduler},async()=>{
+  const f=schedulerFixture();
+  await f.scheduler.tick();
+  assert.deepEqual(f.calls,[]);
+  f.scheduler.running=true;
+  await f.scheduler.tick('job');
+  assert.deepEqual(f.calls,[]);
+  f.scheduler.running=false;
+  await f.scheduler.tick();
+  await f.scheduler.tick();
+  await f.scheduler.tick('job');
+  assert.deepEqual(f.calls,['prepare:team','submit:team','verify:team','prepare:driver','submit:driver','verify:driver']);
+});
+
+test('cancelling a queued immediate check prevents a late registration',{skip:!Scheduler},async()=>{
+  const f=schedulerFixture();
+  f.scheduler.running=true;
+  await f.scheduler.tick('job');
+  f.store.updateTeam('job','cancelled','cancelled',f.job.teamProgress);
+  f.scheduler.running=false;
+  await f.scheduler.tick();
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.store.get().status,'cancelled');
+});
+
+test('an immediate check waits for a team receipt before registering the driver',{skip:!Scheduler},async()=>{
+  let receipts=0;
+  const f=schedulerFixture({verify:async(job,phase)=>phase==='driver'||++receipts>1});
+  await f.scheduler.tick('job');
+  assert.equal(f.store.get().status,'uncertain');
+  await f.scheduler.tick();
+  assert.equal(f.store.get().teamProgress.team,'confirmed');
+  await f.scheduler.tick();
+  assert.equal(f.store.get().teamProgress.driver,'confirmed');
+  assert.deepEqual(f.calls,['prepare:team','submit:team','prepare:driver','submit:driver']);
+});
+
+test('an immediate check of a closed window keeps the booking scheduled and does not submit',{skip:!Scheduler},async()=>{
+  let probes=0;
+  const f=schedulerFixture({prepare:async()=>{
+    probes++;
+    throw Object.assign(Error('客户端尚未开放'),{code:'TEAM_WINDOW_WAIT'});
+  }});
+  await f.scheduler.tick('job');
+  await f.scheduler.tick();
+  assert.equal(probes,1);
+  assert.equal(f.store.get().status,'waiting');
+  assert.deepEqual(f.calls,[]);
+});
+
+test('a retried request cannot revive a cancelled appointment',{skip:!Store},()=>{
+  const store=new Store(':memory:');
+  try{
+    const appointment=build({kind:'team_registration'});
+    const first=store.addTeam(appointment);
+    store.cancel(first.id,appointment.revision+1);
+    assert.equal(store.addTeam(appointment).status,'cancelled');
+    assert.equal(store.addTeam({...appointment,revision:appointment.revision+1}).status,'cancelled');
+    assert.equal(store.active().length,0);
+    const retry=store.addTeam({...appointment,revision:appointment.revision+2});
+    assert.equal(retry.status,'waiting');
+    assert.equal(retry.id,first.id);
+  }finally{store.close();}
+});
+
+test('a cancelled run cannot submit after a fresh appointment replaces the same record',{skip:!Store},async()=>{
+  const store=new Store(':memory:');
+  try{
+    const appointment=build({kind:'team_registration'});
+    const first=store.addTeam(appointment);
+    let submits=0;
+    const adapter={
+      prepare:async()=>{
+        store.cancel(first.id);
+        store.addTeam({...appointment,revision:appointment.revision+1});
+        return {action:true};
+      },
+      submit:async()=>{submits++;},verify:async()=>true,
+    };
+    await runTeamAppointment(store,adapter,first,()=>within);
+    assert.equal(submits,0);
+    assert.equal(store.get(first.id).status,'waiting');
+    assert.equal(store.get(first.id).revision,appointment.revision+1);
+  }finally{store.close();}
 });
