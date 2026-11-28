@@ -60,7 +60,9 @@ function render(data){
   $('execution-toggle').disabled=!!data.execution?.draining;
   $('recovery-status').textContent=data.execution?.recoveryHint||(data.execution?.recovering?'正在自动恢复客户端页面，暂不提交报名':'自动恢复待命：保存预约后，在临近执行时检测卡顿。');
   $('connect').disabled=!!data.execution?.draining;
+  const consoleWasHidden=$('console').hidden;
   $('login').hidden=true;$('console').hidden=false;
+  if(consoleWasHidden)window.loadOpenTeamSheet?.();
   $('connection').textContent=data.connected?'电脑已连接':'电脑未连接';
   $('native-status').textContent=data.connected?(data.bridgeBusy?'原生连接运行中 · 正在读取或处理客户端':'原生连接运行中'):'需要启动连接程序';
   $('lock-status').textContent={locked:'已锁屏',unlocked:'已解锁',unobserved:'尚未观察锁屏切换',unknown:'未知'}[data.lockState]||data.lockState;

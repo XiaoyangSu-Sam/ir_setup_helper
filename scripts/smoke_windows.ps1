@@ -95,6 +95,9 @@ try {
                 !(Test-Path -LiteralPath (Join-Path $registrationData 'tasks.sqlite'))) {
                 throw 'The installed registration service did not load its UI and create an empty database.'
             }
+            if ($console.Content -notmatch '(?s)<details class="panel" id="team-sheet" open>.*?<details class="panel" id="ordinary-races">') {
+                throw 'The registration console must show team booking first and collapse ordinary races.'
+            }
             if ((Invoke-WebRequest "$service/_stcore/health" -TimeoutSec 5).StatusCode -ne 200) {
                 throw 'The two installed services could not run together.'
             }

@@ -1,7 +1,6 @@
 """In-app access to the registration companion and released Windows updates."""
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 
@@ -18,26 +17,18 @@ def registration_exe():
 
 def show_registration():
     st.title("赛事报名")
-    st.write("用报名助手选择场次、保存个人预约，或准备耐力赛车队资料。")
+    st.write("在耐力赛周历选场次，给车队预约报名，并查看每位申报车手的状态。")
     bridge = registration_exe()
     if not bridge.is_file():
         st.info("安装 Windows 合装版后，就可以从这里启动报名助手。")
         st.link_button("获取合装版", RELEASES + "/latest")
         return
-    try:
-        with socket.create_connection(("127.0.0.1", 19390), timeout=.25):
-            running = True
-    except OSError:
-        running = False
-    if running:
-        st.link_button("打开报名控制台", "http://127.0.0.1:19390/", type="primary")
-    elif st.button("启动报名助手", type="primary"):
+    if st.button("打开 iRacing 报名助手", type="primary"):
         try:
-            subprocess.Popen([str(bridge)], cwd=bridge.parent)
-            st.success("报名助手已启动，请在它的小窗口点击「打开控制台」。")
-        except OSError as exc:
-            st.error(f"启动失败：{exc}")
-    st.caption("现有组件支持 Mazda 个人预约。耐力赛支持选赛事、准备名单及打开 iRacing 报名页。")
+            subprocess.Popen([str(bridge), "--open-console"], cwd=bridge.parent)
+            st.success("正在打开报名网页。")
+        except OSError:
+            st.error("无法启动报名助手。请从 Windows 开始菜单打开「iRacing 报名助手」，或重新安装合装版。")
 
 
 def show_updates(library):

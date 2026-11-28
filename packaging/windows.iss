@@ -1,4 +1,4 @@
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #error AppVersion must be set by scripts/build_windows.ps1
 #endif
 
@@ -40,15 +40,21 @@ Source: "{#RegistrationRoot}\*"; DestDir: "{app}\registration"; Flags: recursesu
 Name: "{group}\IR Setup Helper"; Filename: "{app}\IRSetupHelper.exe"; WorkingDir: "{app}"
 Name: "{group}\Stop IR Setup Helper"; Filename: "{app}\IRSetupHelper.exe"; Parameters: "--stop"; WorkingDir: "{app}"
 #ifdef RegistrationRoot
-Name: "{group}\iRacing Registration Assistant"; Filename: "{app}\registration\NativeBridge.exe"; WorkingDir: "{app}\registration"
-#endif
+Name: "{group}\iRacing 报名助手"; Filename: "{app}\registration\NativeBridge.exe"; Parameters: "--open-console"; WorkingDir: "{app}\registration"
+Name: "{userdesktop}\iRacing 报名助手"; Filename: "{app}\registration\NativeBridge.exe"; Parameters: "--open-console"; WorkingDir: "{app}\registration"; Tasks: desktopicon
+#else
 Name: "{userdesktop}\IR Setup Helper"; Filename: "{app}\IRSetupHelper.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Run]
+#ifdef RegistrationRoot
+Filename: "{app}\registration\NativeBridge.exe"; Parameters: "--open-console"; Description: "打开 iRacing 报名助手"; Flags: nowait postinstall skipifsilent
+#else
 Filename: "{app}\IRSetupHelper.exe"; Description: "Launch IR Setup Helper"; Flags: nowait postinstall skipifsilent
+#endif
 
 [UninstallRun]
 Filename: "{app}\IRSetupHelper.exe"; Parameters: "--stop-and-wait"; Flags: waituntilterminated skipifdoesntexist; RunOnceId: "StopIRSetupHelper"

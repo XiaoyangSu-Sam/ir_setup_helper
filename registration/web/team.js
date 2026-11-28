@@ -523,7 +523,10 @@
     finally{fields.disabled=revision===null;reload.disabled=false;}
   }
 
-  sheet.addEventListener('toggle',()=>{if(sheet.open&&revision===null&&!reload.disabled)void read();});
+  window.loadOpenTeamSheet=()=>{
+    if(!el('console').hidden&&sheet.open&&revision===null&&!reload.disabled)void read();
+  };
+  sheet.addEventListener('toggle',window.loadOpenTeamSheet);
   input('kind').addEventListener('change',showMode);
   el('team-auto-join').addEventListener('change',showMode);
   reload.addEventListener('click',read);
@@ -569,4 +572,5 @@
     catch(error){result.textContent=error.message;}
     finally{fields.disabled=false;reload.disabled=false;inspect.disabled=dirty;}
   });
+  window.loadOpenTeamSheet();
 })();

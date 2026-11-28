@@ -30,6 +30,8 @@ public class NativeBridge : Form {
     string currentOperation="idle",operationStartedAt=null;
     JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=2000000};
     Process serverProcess;
+    readonly ManualResetEventSlim serverReady=new ManualResetEventSlim();
+    RegisteredWaitHandle consoleRequestWait;
     NotifyIcon tray; bool explicitExit=false;
     readonly object launchLock=new object();
     string teamWizardUrl,teamWizardSeries,teamWizardTrack,teamWizardCar,teamWizardId;
@@ -44,9 +46,9 @@ public class NativeBridge : Form {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint processId);
     CheckBox autoIracing=new CheckBox{Text="启动时打开 iRacing",AutoSize=true,Checked=true};
-    CheckBox autoTailscale=new CheckBox{Text="启动时打开 Tailscale",AutoSize=true,Checked=true};
+    CheckBox autoTailscale=new CheckBox{Text="启动时打开 Tailscale",AutoSize=true};
     Label startupStatus=new Label{Dock=DockStyle.Top,Height=85,Padding=new Padding(12),Text="正在检查启动设置…"};
-    public NativeBridge(){
+    public NativeBridge(EventWaitHandle consoleRequest,bool openConsole){
         Text="iRacing 报名助手 · 原生连接"; Width=730; Height=340; Controls.Add(status);
         queueDir=Path.Combine(baseDir,"data","bridge"); Directory.CreateDirectory(queueDir);
         Controls.Add(startupStatus);
@@ -56,7 +58,21 @@ public class NativeBridge : Form {
         autoIracing.CheckedChanged+=(s,e)=>SaveStartupSettings();autoTailscale.CheckedChanged+=(s,e)=>SaveStartupSettings();
         var panel=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=45};
         var open=new Button{Text="打开控制台",Width=130};
-        open.Click+=(s,e)=>{try{var key=File.ReadAllText(Path.Combine(baseDir,"data","access-token.txt")).Trim();Process.Start("http://127.0.0.1:19390/#key="+key);}catch{MessageBox.Show("控制台正在启动，请稍后再试。");}};
+        Action openPage=()=>{
+            if(stopping||!open.Enabled)return;
+            open.Enabled=false;
+            new Thread(()=>{
+                bool opened=TryOpenConsole();
+                if(stopping)return;
+                try{
+                    BeginInvoke((Action)(()=>{
+                        open.Enabled=true;
+                        if(!opened)MessageBox.Show(this,"暂时无法打开报名网页。请查看此窗口的启动状态，再点击「打开控制台」。");
+                    }));
+                }catch(InvalidOperationException){if(!stopping)throw;}
+            }){IsBackground=true}.Start();
+        };
+        open.Click+=(s,e)=>openPage();
         panel.Controls.Add(open); Controls.Add(panel);
         var choose=new Button{Text="选择 iRacing 客户端",Width=180};
         choose.Click+=(s,e)=>{using(var dialog=new OpenFileDialog{Title="选择 iRacing 安装目录 ui 文件夹中的 iRacingUI.exe",Filter="iRacing 客户端|iRacingUI.exe",CheckFileExists=true}){if(dialog.ShowDialog()!=DialogResult.OK)return;if(!String.Equals(Path.GetFileName(dialog.FileName),"iRacingUI.exe",StringComparison.OrdinalIgnoreCase)){MessageBox.Show("请选择 iRacingUI.exe。");return;}Save(Path.Combine(baseDir,"data","iracing-settings.json"),new{path=dialog.FileName});status.Text="已保存客户端位置。请正常登录 iRacing，再到控制台检查连接。";}};
@@ -69,8 +85,27 @@ public class NativeBridge : Form {
         tray=new NotifyIcon{Icon=System.Drawing.SystemIcons.Application,Text="iRacing 报名助手 · 后台运行",Visible=true,ContextMenuStrip=menu};
         tray.DoubleClick+=(s,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
         SystemEvents.SessionSwitch += SessionChanged;
-        FormClosing+=(s,e)=>{if(!explicitExit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();tray.ShowBalloonTip(3000,"报名助手继续运行","关闭窗口会收进托盘；停止任务请点“退出并停止任务”。",ToolTipIcon.Info);return;}stopping=true;tray.Dispose();SystemEvents.SessionSwitch-=SessionChanged;try{if(serverProcess!=null&&!serverProcess.HasExited)serverProcess.Kill();}catch{}};
-        Shown+=(s,e)=>{StartServer();var heartbeat=new Thread(Heartbeat){IsBackground=true};heartbeat.Start();var t=new Thread(Loop){IsBackground=true};t.SetApartmentState(ApartmentState.MTA);t.Start();bool ir=autoIracing.Checked,ts=autoTailscale.Checked;new Thread(()=>StartCompanions(ir,ts)){IsBackground=true}.Start();};
+        FormClosing+=(s,e)=>{if(!explicitExit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();tray.ShowBalloonTip(3000,"报名助手继续运行","关闭窗口会收进托盘；停止任务请点“退出并停止任务”。",ToolTipIcon.Info);return;}stopping=true;if(consoleRequestWait!=null)consoleRequestWait.Unregister(null);tray.Dispose();SystemEvents.SessionSwitch-=SessionChanged;try{if(serverProcess!=null&&!serverProcess.HasExited)serverProcess.Kill();}catch{}};
+        Shown+=(s,e)=>{
+            StartServer();var heartbeat=new Thread(Heartbeat){IsBackground=true};heartbeat.Start();var t=new Thread(Loop){IsBackground=true};t.SetApartmentState(ApartmentState.MTA);t.Start();bool ir=autoIracing.Checked,ts=autoTailscale.Checked;new Thread(()=>StartCompanions(ir,ts)){IsBackground=true}.Start();
+            consoleRequestWait=ThreadPool.RegisterWaitForSingleObject(consoleRequest,(state,timedOut)=>{
+                try{if(!stopping)BeginInvoke(openPage);}
+                catch(InvalidOperationException){if(!stopping)throw;}
+            },null,Timeout.Infinite,false);
+            if(openConsole)openPage();
+        };
+    }
+    bool TryOpenConsole(){
+        if(serverProcess==null||!serverReady.Wait(8000))return false;
+        try{
+            var key=File.ReadAllText(Path.Combine(baseDir,"data","access-token.txt")).Trim();
+            if(stopping||serverProcess.HasExited||!Regex.IsMatch(key,"^[a-f0-9]{64}$"))return false;
+            Process.Start(new ProcessStartInfo("http://127.0.0.1:19390/#key="+key){UseShellExecute=true});
+            return true;
+        }catch(IOException){return false;}
+        catch(System.ComponentModel.Win32Exception){return false;}
+        catch(UnauthorizedAccessException){return false;}
+        catch(InvalidOperationException){return false;}
     }
     void LoadStartupSettings(){
         var path=Path.Combine(baseDir,"data","startup-settings.json");
@@ -128,8 +163,9 @@ public class NativeBridge : Form {
             var info=new ProcessStartInfo(node,"\""+Path.Combine(baseDir,"server.mjs")+"\""){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=baseDir,RedirectStandardError=true,RedirectStandardOutput=true};
             serverProcess=new Process{StartInfo=info,EnableRaisingEvents=true};
             serverProcess.ErrorDataReceived+=(s,e)=>{if(e.Data!=null){try{var log=Path.Combine(baseDir,"data","server.log");Rotate(log);File.AppendAllText(log,DateTime.UtcNow.ToString("o")+" "+e.Data+Environment.NewLine);}catch{}}};
-            serverProcess.OutputDataReceived+=(s,e)=>{};
-            serverProcess.Exited+=(s,e)=>{if(!stopping){try{BeginInvoke((Action)(()=>status.Text="控制台启动失败或服务退出。先关闭重复助手；确认完整解压到可写文件夹，再重开。详细原因见 data/server.log（例如 EADDRINUSE 表示 19390 端口被占用）。"));}catch{}}};
+            // Node emits readiness only after this child has bound the loopback port.
+            serverProcess.OutputDataReceived+=(s,e)=>{if(e.Data=="Local console ready on port 19390; authentication required.")serverReady.Set();};
+            serverProcess.Exited+=(s,e)=>{serverReady.Set();if(!stopping){try{BeginInvoke((Action)(()=>status.Text="控制台启动失败或服务退出。先关闭重复助手；确认完整解压到可写文件夹，再重开。详细原因见 data/server.log（例如 EADDRINUSE 表示 19390 端口被占用）。"));}catch{}}};
             serverProcess.Start();serverProcess.BeginErrorReadLine();serverProcess.BeginOutputReadLine();
         }catch(Exception ex){status.Text="控制台启动失败："+ex.Message;}
     }
@@ -750,11 +786,17 @@ public class NativeBridge : Form {
         }
         throw new Exception("不支持的操作。");
     }
-    [STAThread] public static void Main(){
-        bool created;using(var mutex=new Mutex(true,"Local\\CodexIRacingNativeBridge",out created)){
-            if(!created){MessageBox.Show("报名助手已经运行。请在 Windows 右下角托盘找到助手图标，双击后打开控制台；不要同时运行两个副本。");return;}
-            Application.EnableVisualStyles();
-            try{Application.Run(new NativeBridge());}catch(Exception ex){MessageBox.Show("助手初始化失败。请完整解压到可写目录（例如 D:\\iRacingAssistant），不要在 ZIP 内或只复制 exe 后运行。\n\n原因："+ex.Message,"报名助手 · 启动检查");}
+    [STAThread] public static void Main(string[] args){
+        bool openConsole=args.Contains("--open-console");
+        using(var consoleRequest=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\CodexIRacingOpenConsole")){
+            bool created;using(var mutex=new Mutex(true,"Local\\CodexIRacingNativeBridge",out created)){
+                if(!created){
+                    if(openConsole&&consoleRequest.Set())return;
+                    MessageBox.Show("报名助手已经运行。请在 Windows 右下角托盘双击助手图标，再点击「打开控制台」。");return;
+                }
+                Application.EnableVisualStyles();
+                try{Application.Run(new NativeBridge(consoleRequest,openConsole));}catch(Exception ex){MessageBox.Show("助手初始化失败。请完整解压到可写目录（例如 D:\\iRacingAssistant），不要在 ZIP 内或只复制 exe 后运行。\n\n原因："+ex.Message,"报名助手 · 启动检查");}
+            }
         }
     }
 }
