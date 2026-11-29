@@ -74,9 +74,13 @@
 #edit-popup .dlg-head button{padding:2px 10px}
 #gt-swatch #edit-path,#gt-swatch #edit-base{font-size:12px;color:#aec3bf;margin:12px 0}
 #gt-swatch #edit-tip{margin:5px 0 13px}
-#edit-lab{display:grid;gap:4px}
-#edit-value{width:100%;padding:8px;background:#0c1415;color:#e9f4ed;border:1px solid #55766e;font:600 24px SwRaj,monospace}
-#gt-swatch #save-draft{background:#9ae3d4;color:#112522}
+#gt-swatch .step{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#gt-swatch .step .value{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+#gt-swatch .step button:disabled{opacity:.4;cursor:default}
+#gt-swatch #edit-steps .step{display:flex;justify-content:space-between;padding:8px;background:#0c1415;border:1px solid #55766e}
+#gt-swatch #edit-steps :is(button,output){font:600 24px SwRaj,monospace}
+#gt-swatch #edit-steps button{min-width:42px;min-height:40px;padding:0}
+#gt-swatch #edit-evidence{color:#aec3bf;font-size:12px;margin-bottom:12px}
 #gt-swatch[data-view=game] :is(.schematic,.readouts,.wheel-block){display:none}
 #gt-swatch[data-view=game] .instrument footer{margin-top:12px}
 #gt-swatch #p992,#gt-swatch #f296{--acid:#92dfd0;--line:#334342;--muted:#acc1bd;background:#0d1617;color:#e7efed;border:0;max-width:none;width:100%}
@@ -92,7 +96,6 @@
 #gt-swatch[data-view=game] #p992 .pilot{padding-top:3px}
 #gt-swatch[data-view=game] #p992 .pilot :is(.pilotbar>strong,#symptoms,#pilotAdvice){display:none}
 #gt-swatch #f296{padding:16px clamp(12px,3.8vw,52px)}
-#gt-swatch #p992 .step .exact{width:auto;min-width:55px;height:auto;background:transparent;padding:2px 4px;border:0;border-bottom:1px dotted #5a7772;border-radius:0;font:600 13px/1.5 Consolas,monospace}
 #gt-swatch #sw-files details{margin-top:10px}#gt-swatch #sw-files summary{cursor:pointer;color:#b3d6cd}
 #gt-swatch #sw-links{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 #gt-swatch #sw-links input{background:#121d1d;color:var(--ink);border:1px solid #4b625d;padding:5px;max-width:100%}
@@ -105,8 +108,7 @@
 #gt-swatch .f-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #34413f;font-size:13px}
 #gt-swatch .f-row button{font:600 16px SwRaj,monospace;padding:3px 7px}
 #gt-swatch .modified{color:#89e6c9}
-#gt-swatch .f-axis{display:grid;grid-template-columns:minmax(95px,1fr) auto minmax(45px,3fr) auto;gap:10px;align-items:center;margin:13px 0}
+#gt-swatch .f-axis{display:grid;grid-template-columns:minmax(95px,1fr) minmax(45px,3fr) auto;gap:10px;align-items:center;margin:13px 0}
 #gt-swatch .f-axis span{font-size:12px;color:#adbfba}
-#gt-swatch .f-axis i{height:4px;background:#364b46;position:relative}
-#gt-swatch .f-axis i:after{content:'';position:absolute;left:var(--pos);top:-3px;width:3px;height:10px;background:#94e8d6}
+#gt-swatch .f-axis input{width:100%;accent-color:#94e8d6}
 @media(max-width:640px){#gt-swatch .f-groups{grid-template-columns:1fr}#gt-swatch .viewbar [data-view]{padding:5px 8px}#gt-swatch .pin-edit{font-size:10px}}

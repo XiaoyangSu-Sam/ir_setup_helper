@@ -9,7 +9,7 @@
 <header class="wheel-head"><h2 id="sw-wheels-title">四轮设定 <small>WHEEL SETUP</small></h2><div class="wheel-switch" aria-label="四轮数据类别" role="group"><button type="button" data-mode="chassis" aria-pressed="true">底盘</button><button type="button" data-mode="tires" aria-pressed="false">轮胎</button></div></header>
 <table class="wheel-table"><thead><tr><th scope="col">项目</th><th scope="col">左前 <span>LF</span></th><th scope="col">右前 <span>RF</span></th><th scope="col">左后 <span>LR</span></th><th scope="col">右后 <span>RR</span></th></tr></thead><tbody id="sw-wheelrows"></tbody></table></section>
 <footer><span><i></i> <span id="sw-origin"></span></span><span id="sw-context"></span></footer></section>
-<dialog id="edit-popup"><form method="dialog" id="edit-form"><div class="dlg-head"><span>GARAGE</span><button value="cancel" formnovalidate aria-label="关闭">×</button></div><p id="edit-path"></p><h2 id="edit-name"></h2><p id="edit-tip"></p><label id="edit-lab">草稿目标值 <input id="edit-value" type="number" step="any" required></label><p id="edit-base"></p><div class="dlg-actions"><button type="button" id="go-game">定位到 iRacing 对照 ↗</button><button value="save" id="save-draft">写入草稿</button></div></form></dialog><div id="editors"><div id="p992" lang="zh-CN">
+<dialog id="edit-popup"><form method="dialog"><div class="dlg-head"><span>GARAGE</span><button aria-label="关闭">×</button></div><p id="edit-path"></p><h2 id="edit-name"></h2><p id="edit-tip"></p><div id="edit-steps"></div><p id="edit-base"></p><p id="edit-evidence"></p><div class="dlg-actions"><button type="button" id="go-game">定位到 iRacing 对照 ↗</button><button>完成</button></div></form></dialog><div id="editors"><div id="p992" lang="zh-CN">
 
 <div class="pilot"><div class="pilotbar"><strong>从驾驶感受开始</strong><label>调教模式 <select id="raceMode"><option value="open">开放调教</option><option value="fixed">固定调教 · 只读</option></select></label></div><div id="symptoms" aria-label="选择驾驶感受"></div><div id="pilotAdvice" aria-live="polite"></div></div>
 
@@ -21,7 +21,7 @@
 <div id="techPlan"></div><label>游戏场次（Session ID）<input id="sessionId" placeholder="本次 iRacing 场次编号"></label><label>本场赛道与布局 <input id="techTrack" placeholder="例如：Sebring · International"></label>
 <button type="button" id="captureGarage" hidden>读取游戏窗口</button><label>游戏车库截图 <input id="techFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div id="evidence" hidden><img id="proof" alt="选择的游戏车检截图"><p id="readout" role="status"></p><label>截图上显示 <select id="observed"><option value="">请选择</option><option value="pass">Passed Tech · 通过</option><option value="fail">Failed Tech · 未通过</option><option value="wait">Wait / 检查中或看不清</option></select></label>
-<div id="actualValues"></div><label class="confirm"><input type="checkbox" id="sameSetup"> 我已核对本场、车型、油量及全部参数；其余项目与基准一致</label><button id="recordTech" type="button">记录本场车检</button></div>
+<div id="actualValues"></div><label class="confirm"><input type="checkbox" id="sameSetup"> 我已核对本场、车型、油量和上方档位；其余项目与基准一致</label><button id="recordTech" type="button">记录本场车检</button></div>
 <p id="techNotice" role="status"></p><a href="https://support.iracing.com/support/solutions/articles/31000151810-failed-tech" target="_blank" rel="noopener">iRacing 车检说明 ↗</a></details></section>
 </aside></main>
 <section id="library" hidden></section></div><section id="f296" hidden></section></div><div id="timing-shell"><section id="sw-timing" class="timing" hidden>
@@ -31,4 +31,4 @@
 <div class="sectimes" id="sw-sectimes"></div>
 <div id="sw-corner" aria-live="polite"></div><div class="turntable" id="sw-turns"></div>
 </div></div></section></div>
-</div><script src="porsche.js"></script><script src="ferrari.js"></script><script src="dashboard.js"></script><script src="embed.js"></script></body></html>
+</div><script src="steps.js"></script><script src="porsche.js"></script><script src="ferrari.js"></script><script src="dashboard.js"></script><script src="embed.js"></script></body></html>

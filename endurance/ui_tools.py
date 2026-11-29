@@ -15,6 +15,17 @@ def registration_exe():
     return install / "registration" / "NativeBridge.exe"
 
 
+def open_registration():
+    bridge = registration_exe()
+    if not bridge.is_file():
+        return None
+    try:
+        subprocess.Popen([str(bridge), "--open-console"], cwd=bridge.parent)
+    except OSError:
+        return False
+    return True
+
+
 def show_registration():
     st.title("赛事报名")
     st.write("在耐力赛周历选场次，给车队预约报名，并查看每位申报车手的状态。")
@@ -23,12 +34,13 @@ def show_registration():
         st.info("安装 Windows 合装版后，就可以从这里启动报名助手。")
         st.link_button("获取合装版", RELEASES + "/latest")
         return
+    result = st.session_state.pop("registration_launch", None)
     if st.button("打开 iRacing 报名助手", type="primary"):
-        try:
-            subprocess.Popen([str(bridge), "--open-console"], cwd=bridge.parent)
-            st.success("正在打开报名网页。")
-        except OSError:
-            st.error("无法启动报名助手。请从 Windows 开始菜单打开「iRacing 报名助手」，或重新安装合装版。")
+        result = open_registration()
+    if result is True:
+        st.success("正在打开报名网页。")
+    elif result is False:
+        st.error("无法启动报名助手。请从 Windows 开始菜单打开「iRacing 报名助手」，或重新安装合装版。")
 
 
 def show_updates(library):

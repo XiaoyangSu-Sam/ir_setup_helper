@@ -27,7 +27,7 @@ from endurance.ui_guidance import render_guidance, render_knowledge, subjective_
 from endurance.ui_garage import render_vehicle_workbench
 from endurance.ui_adjustment import render_automatic_checks
 from endurance.ui_timing_wall import render_timing_wall
-from endurance.ui_tools import show_registration, show_updates
+from endurance.ui_tools import open_registration, show_registration, show_updates
 from endurance.ui_video_reference import choose_video_reference, render_video_comparison
 
 st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide")
@@ -57,6 +57,26 @@ def services(root: str):
 
 
 store, watcher = services(str(data_dir().resolve()))
+
+
+def enter_workspace(page):
+    st.session_state["workspace_page"] = page
+    if page == "赛事报名":
+        st.session_state["registration_launch"] = open_registration()
+
+
+if "workspace_page" not in st.session_state:
+    st.title("iRacing 工具")
+    tuning, registration = st.columns(2)
+    with tuning:
+        st.button("进入耐力调教", key="enter-tuning", type="primary", width="stretch",
+                  on_click=enter_workspace, args=("车辆工作台",))
+        st.caption("查看车辆设定、试调档位与驾驶记录。")
+    with registration:
+        st.button("赛事报名", key="enter-registration", width="stretch",
+                  on_click=enter_workspace, args=("赛事报名",))
+        st.caption("查看耐力赛周历、车队预约与报名回执。")
+    st.stop()
 
 
 def local_date(value: str) -> str:
@@ -552,6 +572,6 @@ def show_archive():
                 st.write(e.get("feedback") or e["recommendation"]["feeling"] or "未填写反馈")
 
 
-{"车辆工作台": render_vehicle_workbench, "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
+{"车辆工作台": lambda: render_vehicle_workbench(records, samples), "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
  "试跑验证": show_validation, "设置档案": show_archive, "赛事报名": show_registration,
  "参数与搭配": lambda: render_knowledge(store, current, car, selected_track)}[page]()

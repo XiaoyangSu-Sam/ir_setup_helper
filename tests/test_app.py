@@ -21,10 +21,15 @@ def open_app(root, monkeypatch, page="赛前工作台"):
     return app.run()
 
 
-def test_vehicle_workbench_is_the_default_and_other_workspaces_still_open(tmp_path, monkeypatch):
+def test_home_opens_tuning_and_keeps_sidebar_navigation(tmp_path, monkeypatch):
     app = open_app(tmp_path / "data", monkeypatch, page=None)
+    assert [b.label for b in app.button] == ["进入耐力调教", "赛事报名"]
+    assert not app.sidebar.radio
+
+    app.button(key="enter-tuning").click().run()
     workspace = next(widget for widget in app.radio if widget.key == "workspace_page")
     assert workspace.value == "车辆工作台"
+    assert "赛事报名" in workspace.options
     assert not app.exception
     assert any(frame.proto.component_name == "endurance.ui_garage.vehicle_garage"
                for frame in app.get("component_instance"))
@@ -33,6 +38,23 @@ def test_vehicle_workbench_is_the_default_and_other_workspaces_still_open(tmp_pa
     workspace.set_value("赛前工作台").run()
     assert not app.exception
     assert any(widget.label == "推荐依据" for widget in app.radio)
+
+
+def test_home_registration_opens_bridge_once(tmp_path, monkeypatch):
+    from endurance import ui_tools
+
+    bridge = tmp_path / "NativeBridge.exe"
+    bridge.touch()
+    calls = []
+    monkeypatch.setattr(ui_tools, "registration_exe", lambda: bridge)
+    monkeypatch.setattr(ui_tools.subprocess, "Popen", lambda command, **kwargs: calls.append(command))
+    app = open_app(tmp_path / "data", monkeypatch, page=None)
+    app.button(key="enter-registration").click().run()
+    assert app.radio(key="workspace_page").value == "赛事报名"
+    assert calls == [[str(bridge), "--open-console"]]
+    assert any(message.value == "正在打开报名网页。" for message in app.success)
+    app.run()
+    assert len(calls) == 1
 
 
 def test_opening_vehicle_workbench_preserves_analysis_record(make_ibt, tmp_path, monkeypatch):

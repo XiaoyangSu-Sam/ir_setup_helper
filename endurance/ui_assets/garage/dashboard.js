@@ -161,35 +161,42 @@ function paintDashboard(){
  }
  q('#sw-origin').textContent=c.origin+(api.fields().some(v=>v.dirty)?' · 已试调':'');
 }
-function openEdit(id){
+function paintEdit(id){
  const m=current().meta(id);if(!m)return;
- const d=q('#edit-popup');activeId=id;recentField.set(state.car,id);
  q('#edit-path').textContent=[tabsEN[m.tab],m.group,m.label].join('  ›  ');
  q('#edit-name').textContent=m.zh||m.label;q('#edit-tip').textContent=m.hint||'';
- const input=q('#edit-value'),unit=m.base.replace(/^[-+]?\d+(?:\.\d+)?/,'').trim();
- q('#edit-lab').firstChild.textContent='草稿目标值'+(unit?'（'+unit+'）':'')+' ';
- input.value=/^[+-]?\d/.test(m.value)?parseFloat(m.value):'';
- input.disabled=!!m.fixed;q('#save-draft').disabled=!!m.fixed;
- input.min=/^(lfp|rfp|lrp|rrp)$/.test(id)?'0.01':/^(fuel|bias)$/.test(id)?'0':'';
- input.max=id==='bias'?'100':'';
- q('#edit-base').textContent=(m.fixed?'固定调教 · 只读　':'')+'基准 '+m.base+'　·　当前 '+m.value;
- if(!d.open)d.showModal();if(!m.fixed){input.focus();input.select()}
+ q('#edit-steps').innerHTML=garageSteps.controls(id,m.zh||m.label,m.steps);
+ q('#edit-base').textContent='基准 '+m.base+(m.dirty?' · 草稿已更新，待游戏车检':'');
+ const evidence=q('#edit-evidence');evidence.textContent=m.steps.note;
+ if(m.steps.url){
+  const link=document.createElement('a');link.href=m.steps.url;link.target='_blank';link.rel='noopener';link.textContent='查阅依据 ↗';
+  evidence.append(' · ',link);
+ }
+}
+function openEdit(id){
+ if(!current().meta(id))return;
+ const dialog=q('#edit-popup');activeId=id;recentField.set(state.car,id);
+ paintEdit(id);
+ if(!dialog.open)dialog.showModal();
+ (dialog.querySelector('[data-dir]:enabled')||q('#go-game')).focus();
 }
 root.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn)return;
  if(btn.hasAttribute('data-view')){showView(btn.dataset.view);if(view==='game'&&recentField.has(state.car))current().locate(recentField.get(state.car))}
  if(btn.hasAttribute('data-open-field'))openEdit(btn.dataset.openField);
 });
-root.addEventListener('car-edit',e=>openEdit(e.detail));
-q('#edit-form').addEventListener('submit',e=>{
- e.preventDefault();if(e.submitter?.value!=='cancel'){const input=q('#edit-value');if(!input.reportValidity()||!Number.isFinite(input.valueAsNumber))return;current().write(activeId,input.valueAsNumber)}
- q('#edit-popup').close();
+q('#edit-steps').addEventListener('click',e=>{
+ const button=e.target.closest('[data-dir]');if(!button||button.disabled)return;
+ const dir=button.dataset.dir;
+ if(!current().step(activeId,Number(dir)))return;
+ paintEdit(activeId);
+ (q('#edit-steps [data-dir="'+dir+'"]:enabled')||q('#edit-steps button:enabled')||q('#go-game')).focus();
 });
 q('#go-game').onclick=()=>{q('#edit-popup').close();showView('game');current().locate(activeId)};
 q('#export-list').onclick=()=>{
  const api=current(),rows=api.fields().filter(m=>!m.reading).map(m=>[tabsEN[m.tab],m.group,m.label,m.zh,m.base,m.value,m.dirty?'已调整':'基准'].join('\t'));
  const heading=[cars[state.car].name,api.scope(),q('#sw-track').selectedOptions[0].textContent].join(' · ');
- const blob=new Blob(['\ufeff'+heading+'\r\nGarage 页\t分组\t游戏原名\t中文\t基准值\t草稿值或调整方向\t状态\r\n'+rows.join('\r\n')],{type:'text/plain;charset=utf-8'});
+ const blob=new Blob(['\ufeff'+heading+'\r\nGarage 页\t分组\t游戏原名\t中文\t基准值\t草稿值\t状态\r\n'+rows.join('\r\n')],{type:'text/plain;charset=utf-8'});
  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=cars[state.car].name+'-设定对照.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 

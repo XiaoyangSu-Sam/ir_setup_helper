@@ -8,7 +8,7 @@
 | --- | --- |
 | 报名网页、资格筛选和预约明细 | `registration/web/index.html`、`team.js`、`app.js`。默认展开车队报名，登录控制台后加载周历。 |
 | 调度、报名、本人登记及退出 | `registration/server.mjs`、`registration/lib/`、`registration/native/NativeBridge.cs`。原生连接随 Windows 合装包重新编译。 |
-| 融合版车辆调教工作台 | 应用首页由 `endurance/ui_garage.py` 挂载 `endurance/ui_assets/garage/`。本地设计交付在 `outputs/992调教工作台/`，`Garage.html` 和 `遥测屏材质小样.html` 共用 `工作台资源/` 和 `车辆线稿/`。 |
+| 融合版车辆调教工作台 | `app.py` 提供调教和报名两入口，`endurance/ui_garage.py` 读取本机参考圈并挂载 `endurance/ui_assets/garage/`。本地设计交付在 `outputs/992调教工作台/`，`Garage.html` 和 `遥测屏材质小样.html` 共用 `工作台资源/` 和 `车辆线稿/`。 |
 | 调教与遥测 | `launch.py`、`app.py`、`endurance/`、`config/`。使用 Python、Streamlit、Polars、Parquet 和 DuckDB，界面为中文，调教参数保留游戏原名。 |
 | 安装和升级 | `scripts/build_windows.ps1`、`scripts/stage_registration.py`、`packaging/windows.iss`、`.github/workflows/windows-installer.yml`。 |
 
@@ -16,10 +16,11 @@
 
 ## 调教工作台设计基准（2026-11-29）
 
-- 「车辆工作台」是默认视图，顶部为车型线稿和设定摘要，下方依次提供四轮设定和驾驶特性。「iRacing 对照」服务于手动照填，保留车型对应的页签、分组、字段原名、中文名和单位。两边读取同一车型草稿，定位字段时保留车轮和车轴。
+- 「进入耐力调教」默认打开「车辆工作台」，顶部为车型线稿和设定摘要，下方依次提供四轮设定和驾驶特性。侧栏保留赛事报名。「iRacing 对照」保留游戏页签、分组、字段原名、中文名和单位，两边读取同一车型草稿。
+- `steps.js` 是工作台唯一的档位表。弹窗、iRacing 对照、试车建议和驾驶特性都从中取档位。新增数字时核实车型、字段、单位、相邻顺序、版本和适用条件。限制缺证据的编辑。历史遥测的 `dcBrakeBias` 等车内读数只用于参考分析。
 - `工作台资源/dashboard.js` 负责视图、编辑弹窗、赛道示例及 TXT 清单；`porsche.js` 和 `ferrari.js` 分别管理车型字段和驾驶特性。992 依据当前 Garage 截图和 NOTES；296 依据 `tests/fixtures/ferrari296_real_export.htm` 和车型手册。296 的 DAMPERS 数值待同版本截图或导出补齐。
 - 车辆线稿按车型单独保留。材质和自然比例参考 `车辆线稿/911-GT3-R-992.webp`；新增车型时用该车的实车或模型图，缺少合适参考就向用户索取。帮助文字靠近对应字段，开发说明放在项目文档。
-- 工作台中的草稿和资料登记保存在页面内存中。清单包含精确值或调整方向；截图识别、玩家读图和游戏本场车检要保留各自的来源。Sebring 的示例圈只用于演示时间差和速度对照。
+- 工作台中的草稿和资料登记保存在页面内存中。清单列出基准值与精确草稿值；截图识别、玩家核对和本场车检保留各自的来源。「本机真实参考圈」从数据库取同记录的有效圈，排除标记为模拟的文件。Sebring 示例仍单独标为演示。
 - 本地 `outputs/` 由 Git 忽略。正式包包含车型线稿、工作台代码和字体许可证，原始 Garage 截图留在本地设计文件夹。正式页的 NOTES 保留摘要和官方手册入口。更新时核对两个原型入口和应用首页。
 
 ## 哪些结果才可以确认
@@ -34,7 +35,7 @@
 
 先检查 Git 状态和受影响的入口。用合成赛程、假队伍、空数据库回归测试。实机默认只读，真实报名、退出、购买或启用预约需要用户明确授权。
 
-改动融合版时，从两个 HTML 入口分别检查这条路径：修改左前冷胎压 → 切到 iRacing 对照核对原名和值 → 改值并切回 → 切换车型再返回 → 下载 TXT 核对。另查 992 特性滑杆与固定调教只读状态、296 缺失项、通用／Sebring 切换、17 个弯号和窄屏布局。历史测试结果见本机根目录的 `验收记录.md`。
+改动融合版时，从应用和两个 HTML 入口分别测试 ABS 逐档变更、iRacing 对照、驾驶特性滑杆、切换车型后恢复草稿和 TXT 下载。另查未知冷胎压或刹车比只读、固定调教锁定、296 缺失项、Sebring 切换和窄屏布局。测试真实参考圈时只读本机数据。
 
 ```powershell
 python -X utf8 -m pytest -q
