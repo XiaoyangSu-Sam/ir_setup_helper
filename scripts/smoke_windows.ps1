@@ -49,6 +49,8 @@ try {
         '_internal/endurance/ui_assets/garage/index.html'
         '_internal/endurance/ui_assets/garage/embed.js'
         '_internal/endurance/ui_assets/garage/dashboard.js'
+        '_internal/endurance/ui_assets/garage/timing-demo.html'
+        '_internal/endurance/ui_assets/garage/timing-demo.js'
         '_internal/endurance/ui_assets/garage/steps.js'
         '_internal/endurance/ui_assets/garage/porsche.js'
         '_internal/endurance/ui_assets/garage/ferrari.js'

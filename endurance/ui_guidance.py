@@ -41,20 +41,7 @@ def render_trial_guide(guide, mode, *, expanded=False):
         st.markdown(" · ".join(f"[{label}]({url})" for label, url in guide["sources"]))
 
 
-def render_guidance(store, current, car, track, profile, mode):
-    st.subheader("说说哪里不好开")
-    feeling = st.text_area("保留我的原话", value=profile.get("feeling", ""),
-                           placeholder="例如：带着速度转弯时车头总往外跑；或一给油车尾就滑。", height=90)
-    hints = suggest_symptoms(feeling)
-    plain = {"入弯时车头往外推": "入弯推头", "弯中车头往外推": "弯中推头", "刚转方向时反应慢": "入弯迟钝", "给油后车尾滑": "出弯不稳",
-             "高速弯车头往外推": "高速推头", "高速弯车尾不稳": "高速车尾不稳", "高速不放心，说不清": "高速不放心"}
-    selected = st.selectbox("最像哪一种（也可以只写上面的感受）", ["按我的描述判断"] + list(plain))
-    symptom = plain.get(selected) or (hints[0] if len(hints) == 1 else None)
-    if len(hints) > 1 and selected == "按我的描述判断":
-        st.info("描述中有多个问题，先选这次最想解决的一项。")
-    corner = st.text_input("发生在哪（可留空）", placeholder="弯名、快弯、连续弯都可以")
-    config = load_rules()
-    rule = next((r for r in config["rules"] if symptom in r["symptoms"]), None)
+def choose_baseline(store, current, car, track):
     source_mode = st.radio("设置来源", ["文件基准（无需启动游戏）", "游戏实时读取（可选）"], horizontal=True)
     if source_mode == "文件基准（无需启动游戏）":
         meta, source = file_baseline(store, current, car, track)
@@ -68,16 +55,33 @@ def render_guidance(store, current, car, track, profile, mode):
             st.info(connection + "；也可以切换到文件基准，离线使用。")
         else:
             st.success("已读取游戏设置；车型、布局和版本已识别。")
-    if meta is None:
-        if rule and car == config["car"] and str(track[0]) == config["track_id"]:
-            render_trial_guide(trial_guide(config, rule, corner), mode, expanded=True)
-        return
-    if source == "file":
+    if meta is not None and source == "file":
         st.success(f"已读取文件基准：{meta.get('source_name', '设置快照')}。可离线使用。")
         if meta.get('source_kind') == 'historical_ibt':
             st.caption("使用记录中的设置快照作为起点，不代表当前车库，也未将它自动认定为官方设置。")
         else:
             st.caption(meta['track_context'] + "。按干地计划分析，不代表实际路面观测。")
+    return meta, source
+
+
+def render_guidance(store, current, car, track, profile, mode, meta, source):
+    st.subheader("说说哪里不好开")
+    feeling = st.text_area("保留我的原话", value=profile.get("feeling", ""),
+                           placeholder="例如：带着速度转弯时车头总往外跑；或一给油车尾就滑。", height=90)
+    hints = suggest_symptoms(feeling)
+    plain = {"入弯时车头往外推": "入弯推头", "弯中车头往外推": "弯中推头", "刚转方向时反应慢": "入弯迟钝", "给油后车尾滑": "出弯不稳",
+             "高速弯车头往外推": "高速推头", "高速弯车尾不稳": "高速车尾不稳", "高速不放心，说不清": "高速不放心"}
+    selected = st.selectbox("最像哪一种（也可以只写上面的感受）", ["按我的描述判断"] + list(plain))
+    symptom = plain.get(selected) or (hints[0] if len(hints) == 1 else None)
+    if len(hints) > 1 and selected == "按我的描述判断":
+        st.info("描述中有多个问题，先选这次最想解决的一项。")
+    corner = st.text_input("发生在哪（可留空）", placeholder="弯名、快弯、连续弯都可以")
+    config = load_rules()
+    rule = next((r for r in config["rules"] if symptom in r["symptoms"]), None)
+    if meta is None:
+        if rule and car == config["car"] and str(track[0]) == config["track_id"]:
+            render_trial_guide(trial_guide(config, rule, corner), mode, expanded=True)
+        return
     st.caption("凭感觉模式只使用设置快照，不要求你分析驾驶曲线。" if mode == "凭感觉" else "工具会同时查看设置与驾驶记录。")
     if not symptom:
         st.info("写下哪里不好开，或选择上面的现象。没有具体问题时，可以先保留官方基准试跑。")

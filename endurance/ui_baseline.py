@@ -29,8 +29,8 @@ def file_baseline(store, current, car, track):
                     st.rerun()
                 except (ValueError, OSError, IBTError) as exc:
                     st.error(str(exc))
-        upload = st.file_uploader("上传设置导出或驾驶记录", type=['htm', 'html', 'ibt', 'json', 'sto'],
-                                  help="支持 Garage 导出 .htm/.html、助手快照 .json 和驾驶记录 .ibt。游戏 .sto 请在 Garage 中打开。")
+        upload = st.file_uploader("上传基准设置文件", type=['htm', 'html', 'ibt', 'json', 'sto'],
+                                  help="选 Garage 导出 .htm/.html 或助手快照 .json。也可从 .ibt 提取设置，遥测曲线请用上方的遥测入口导入。")
         if upload and st.button("导入并用作基准"):
             try:
                 import_baseline(store, upload.getvalue(), upload.name, car, *track)

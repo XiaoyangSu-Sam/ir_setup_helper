@@ -28,16 +28,36 @@ def test_home_opens_tuning_and_keeps_sidebar_navigation(tmp_path, monkeypatch):
 
     app.button(key="enter-tuning").click().run()
     workspace = next(widget for widget in app.radio if widget.key == "workspace_page")
-    assert workspace.value == "车辆工作台"
+    assert workspace.value == "赛前工作台"
     assert "赛事报名" in workspace.options
     assert not app.exception
+    assert any(widget.label == "推荐依据" for widget in app.radio)
+    assert any(widget.key == "telemetry-intake" for widget in app.file_uploader)
+
+    workspace.set_value("车辆工作台").run()
     assert any(frame.proto.component_name == "endurance.ui_garage.vehicle_garage"
                for frame in app.get("component_instance"))
     assert all(widget.label != "当前驾驶记录" for widget in app.selectbox)
+    assert not app.get("plotly_chart")
 
-    workspace.set_value("赛前工作台").run()
+
+def test_preparation_upload_flows_into_full_lap_and_corner_analysis(make_ibt, tmp_path, monkeypatch):
+    app = open_app(tmp_path / "data", monkeypatch)
+    app.file_uploader(key="telemetry-intake").upload("drive.ibt", make_ibt().read_bytes(), "application/octet-stream").run()
+    next(button for button in app.button if button.label == "导入选中的 IBT").click().run()
+    assert "有有效完整圈" in app.dataframe[0].value["可用情况"].tolist()
+    current = next(w for w in app.selectbox if w.label == "当前驾驶记录").value
+    next(button for button in app.button if button.label == "查看全圈遥测").click().run()
+    assert app.radio(key="workspace_page").value == "弯道与参考圈"
+    assert app.selectbox(key="full-lap-record").value == current
+    assert app.get("plotly_chart")
+    assert any("相对参考圈" in caption.value for caption in app.caption)
+    app.radio(key="reference_view").set_value("单弯分析").run()
+    assert any(widget.label == "弯道／连续弯分段" for widget in app.selectbox)
+    app.radio(key="reference_view").set_value("Sebring 对比示例").run()
+    assert any("模拟圈时" in caption.value for caption in app.caption)
+    assert len(app.get("iframe")) == 1
     assert not app.exception
-    assert any(widget.label == "推荐依据" for widget in app.radio)
 
 
 def test_home_registration_opens_bridge_once(tmp_path, monkeypatch):

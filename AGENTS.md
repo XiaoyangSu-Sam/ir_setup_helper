@@ -8,7 +8,7 @@
 | --- | --- |
 | 报名网页、资格筛选和预约明细 | `registration/web/index.html`、`team.js`、`app.js`。默认展开车队报名，登录控制台后加载周历。 |
 | 调度、报名、本人登记及退出 | `registration/server.mjs`、`registration/lib/`、`registration/native/NativeBridge.cs`。原生连接随 Windows 合装包重新编译。 |
-| 融合版车辆调教工作台 | `app.py` 提供调教和报名两入口，`endurance/ui_garage.py` 读取本机参考圈并挂载 `endurance/ui_assets/garage/`。本地设计交付在 `outputs/992调教工作台/`，`Garage.html` 和 `遥测屏材质小样.html` 共用 `工作台资源/` 和 `车辆线稿/`。 |
+| 调教工作台与参考圈 | `app.py` 提供赛前文件入口和单弯分析，`endurance/ui_garage.py` 挂载设定工作台，`endurance/ui_reference.py` 显示实测全圈和 Sebring 示例。原型位于 `outputs/992调教工作台/`。 |
 | 调教与遥测 | `launch.py`、`app.py`、`endurance/`、`config/`。使用 Python、Streamlit、Polars、Parquet 和 DuckDB，界面为中文，调教参数保留游戏原名。 |
 | 安装和升级 | `scripts/build_windows.ps1`、`scripts/stage_registration.py`、`packaging/windows.iss`、`.github/workflows/windows-installer.yml`。 |
 
@@ -16,11 +16,11 @@
 
 ## 调教工作台设计基准（2026-11-29）
 
-- 「进入耐力调教」默认打开「车辆工作台」，顶部为车型线稿和设定摘要，下方依次提供四轮设定和驾驶特性。侧栏保留赛事报名。「iRacing 对照」保留游戏页签、分组、字段原名、中文名和单位，两边读取同一车型草稿。
+- 「进入耐力调教」默认打开「赛前工作台」，先提供遥测及参考圈导入，再选择基准和推荐依据。「车辆工作台」包含车型线稿、四轮设定、驾驶特性和 iRacing 对照，两种视图读取同一车型草稿。侧栏保留赛事报名。
 - `steps.js` 是工作台唯一的档位表。弹窗、iRacing 对照、试车建议和驾驶特性都从中取档位。新增数字时核实车型、字段、单位、相邻顺序、版本和适用条件。限制缺证据的编辑。历史遥测的 `dcBrakeBias` 等车内读数只用于参考分析。
 - `工作台资源/dashboard.js` 负责视图、编辑弹窗、赛道示例及 TXT 清单；`porsche.js` 和 `ferrari.js` 分别管理车型字段和驾驶特性。992 依据当前 Garage 截图和 NOTES；296 依据 `tests/fixtures/ferrari296_real_export.htm` 和车型手册。296 的 DAMPERS 数值待同版本截图或导出补齐。
 - 车辆线稿按车型单独保留。材质和自然比例参考 `车辆线稿/911-GT3-R-992.webp`；新增车型时用该车的实车或模型图，缺少合适参考就向用户索取。帮助文字靠近对应字段，开发说明放在项目文档。
-- 工作台中的草稿和资料登记保存在页面内存中。清单列出基准值与精确草稿值；截图识别、玩家核对和本场车检保留各自的来源。「本机真实参考圈」从数据库取同记录的有效圈，排除标记为模拟的文件。Sebring 示例仍单独标为演示。
+- 工作台中的草稿和资料登记保存在页面内存中。清单列出基准值与精确草稿值；截图识别、玩家核对和本场车检保留各自的来源。「弯道与参考圈」的全圈遥测排除标记为模拟的文件，并按车型、布局 ID 和路径提供参考记录；Sebring 对比示例独立标为模拟。
 - 本地 `outputs/` 由 Git 忽略。正式包包含车型线稿、工作台代码和字体许可证，原始 Garage 截图留在本地设计文件夹。正式页的 NOTES 保留摘要和官方手册入口。更新时核对两个原型入口和应用首页。
 
 ## 哪些结果才可以确认

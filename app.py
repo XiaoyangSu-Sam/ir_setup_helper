@@ -11,6 +11,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import polars as pl
+from polars.exceptions import PolarsError
 import streamlit as st
 
 from endurance.analysis import (compare_corner, compare_runs, compatibility, default_segments, endurance_coverage, repeated_corner,
@@ -23,8 +24,9 @@ from endurance.storage import Store
 from endurance.snapshot_files import export_snapshot
 from endurance.trial import trial_defaults
 from endurance.knowledge import initial_baseline
-from endurance.ui_guidance import render_guidance, render_knowledge, subjective_validation
+from endurance.ui_guidance import choose_baseline, render_guidance, render_knowledge, subjective_validation
 from endurance.ui_garage import render_vehicle_workbench
+from endurance.ui_reference import render_full_lap, render_timing_demo
 from endurance.ui_adjustment import render_automatic_checks
 from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import open_registration, show_registration, show_updates
@@ -70,8 +72,8 @@ if "workspace_page" not in st.session_state:
     tuning, registration = st.columns(2)
     with tuning:
         st.button("进入耐力调教", key="enter-tuning", type="primary", width="stretch",
-                  on_click=enter_workspace, args=("车辆工作台",))
-        st.caption("查看车辆设定、试调档位与驾驶记录。")
+                  on_click=enter_workspace, args=("赛前工作台",))
+        st.caption("导入参考圈和基准设置，检查数据后开始调教。")
     with registration:
         st.button("赛事报名", key="enter-registration", width="stretch",
                   on_click=enter_workspace, args=("赛事报名",))
@@ -138,10 +140,12 @@ with st.sidebar:
     st.markdown('<div class="eyebrow">ENDURANCE LAB / PERSONAL</div>', unsafe_allow_html=True)
     st.title("耐力调教")
     st.caption("更愿意转向，也能稳定跑下去。")
-    page = st.radio("工作区", ["车辆工作台", "赛前工作台", "驾驶记录", "弯道与参考圈", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
+    page = st.radio("工作区", ["赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
                     label_visibility="collapsed", key="workspace_page")
     st.divider()
-    if page != "车辆工作台":
+    if page not in {"车辆工作台", "赛事报名", "弯道与参考圈"} or (
+        page == "弯道与参考圈" and st.session_state.get("reference_view") == "单弯分析"
+    ):
         cars = list(dict.fromkeys(["ferrari296gt3"] + [r["meta"]["car"] for r in records]))
         car = analysis_selection("车辆", cars, key="analysis_car", format_func=lambda x: "Ferrari 296 GT3" if x == "ferrari296gt3" else x)
         tracks = list(dict.fromkeys([("262", "nurburgring combinedshortb")] +
@@ -161,10 +165,70 @@ with st.sidebar:
     show_updates(store.root)
 
 
+def telemetry_status(record):
+    meta = record["meta"]
+    missing = {"lap_dist_pct", "time_s", "speed_kph"} & set(meta["missing_channels"])
+    if not meta.get("track_length_m") or any(meta.get(key) in (None, "", "unknown") for key in ("track_id", "track")):
+        return "布局未识别"
+    if missing:
+        return "缺少距离、时间或速度通道"
+    if not (store.root / "recordings" / f"{record['id']}.parquet").is_file():
+        return "本机采样文件缺失"
+    if any(lap["valid"] for lap in record["laps"]):
+        return "有有效完整圈"
+    return "已读取，暂无有效完整圈"
+
+
+def render_telemetry_intake():
+    with st.expander("遥测与参考圈文件", expanded=True):
+        st.write("自己的试跑和参考圈都可上传 .ibt。工具会识别车型、布局和有效圈。")
+        st.caption("从 iRacing 录制时，按 Alt + L 开始，跑完回到 Garage 等待文件写完。驾驶记录页可以查看自动扫描目录。教学视频的标记入口在「弯道与参考圈 → 单弯分析」。")
+        uploads = st.file_uploader("上传驾驶记录或参考圈", type=["ibt"], accept_multiple_files=True, key="telemetry-intake")
+        if uploads and st.button("导入选中的 IBT", type="primary"):
+            upload_dir = store.root / "uploads"
+            upload_dir.mkdir(exist_ok=True)
+            reports = []
+            for upload in uploads:
+                try:
+                    payload = upload.getvalue()
+                    dest = upload_dir / (hashlib.sha256(payload).hexdigest() + ".ibt")
+                    if not dest.exists():
+                        dest.write_bytes(payload)
+                    with st.spinner(f"解析 {upload.name}"):
+                        identifier, fresh = store.import_file(dest, source_name=upload.name)
+                        if fresh:
+                            watcher.associate_experiments(identifier)
+                    record = store.record(identifier)
+                    reports.append({"文件": upload.name, "导入结果": "已导入" if fresh else "已有同内容记录",
+                                    "车型／布局": f"{record['meta']['car_name']} · {record['meta']['track']}",
+                                    "可用情况": telemetry_status(record)})
+                except (IBTError, OSError, ValueError) as exc:
+                    reports.append({"文件": upload.name, "导入结果": "读取失败", "车型／布局": "—", "可用情况": str(exc)})
+            st.session_state["telemetry_intake_reports"] = reports
+            st.rerun()
+        if reports := st.session_state.get("telemetry_intake_reports"):
+            st.dataframe(reports, hide_index=True, width="stretch")
+        route = {"workspace_page": "弯道与参考圈", "reference_view": "全圈遥测"}
+        if not current:
+            st.info("侧栏所选车型与布局下暂无驾驶记录。")
+        else:
+            status = telemetry_status(current)
+            st.caption(f"当前记录 · {status} · 游戏版本 {current['meta']['build']}")
+            real = [r for r in available if not is_simulated(r["meta"]) and telemetry_status(r) == "有有效完整圈"]
+            count = sum(lap["valid"] for r in real for lap in r["laps"])
+            st.caption(f"同车型、同布局有 {len(real)} 份真实完整圈记录，共 {count} 个有效圈。圈速比较还需核对游戏版本和试跑条件。")
+            if any(r["id"] == current["id"] for r in real):
+                route["full-lap-record"] = current["id"]
+        st.button("查看全圈遥测", on_click=st.session_state.update, kwargs=route)
+
+
 def show_plan():
-    st.markdown('<div class="hero"><div class="eyebrow">RACE PREPARATION</div><h1>把车调成你愿意一直开的样子。</h1><p>从一套基准出发，一次验证一个改变。灵敏的车头、可控的车尾、稳定的比赛节奏。</p></div>', unsafe_allow_html=True)
+    st.title("赛前工作台")
+    st.write("在侧栏选择车型和赛道布局，再检查遥测与基准设置。")
+    render_telemetry_intake()
+    meta, source = choose_baseline(store, current, car, selected_track)
     mode = st.radio("推荐依据", ["凭感觉", "凭数据", "感觉 + 数据"], index=0, horizontal=True)
-    render_guidance(store, current, car, selected_track, profile, mode)
+    render_guidance(store, current, car, selected_track, profile, mode, meta, source)
     if mode != "凭感觉":
         with st.expander("驾驶记录摘要"):
             render_metrics(current)
@@ -226,24 +290,7 @@ def show_data():
                     st.success("已保存；下一轮扫描使用新设置。")
         st.markdown("没有记录时：进入 iRacing，按 **Alt + L** 开启遥测记录，确认游戏出现 Telemetry 指示；完成试跑后退回车库结束记录。这里只根据实际文件确认采集，不把目录存在当作正在录制。")
         st.markdown("[iRacing 官方录制说明](https://ir-core-sites.iracing.com/dev/atlas/atlas_quickstart.pdf)")
-    uploads = st.file_uploader("也可以导入自己的记录或参考圈", type=["ibt"], accept_multiple_files=True)
-    if uploads and st.button("导入选中的 IBT", type="primary"):
-        upload_dir = store.root / "uploads"
-        upload_dir.mkdir(exist_ok=True)
-        for upload in uploads:
-            payload = upload.getvalue()
-            dest = upload_dir / (hashlib.sha256(payload).hexdigest() + ".ibt")
-            if not dest.exists():
-                dest.write_bytes(payload)
-            try:
-                with st.spinner(f"解析 {upload.name}"):
-                    identifier, fresh = store.import_file(dest, source_name=upload.name)
-                    if fresh:
-                        watcher.associate_experiments(identifier)
-                st.success(f"{upload.name}：{'导入完成' if fresh else '已有同内容记录，未重复导入'}")
-            except (IBTError, OSError, ValueError) as exc:
-                st.error(f"{upload.name}：{exc}")
-        st.button("更新记录列表")
+    st.button("去赛前工作台导入文件", on_click=enter_workspace, args=("赛前工作台",))
     if records:
         st.dataframe([{"时间（多伦多）": local_date(r["meta"]["start_utc"]), "车辆": r["meta"]["car"],
                        "布局": r["meta"]["track"], "有效圈": pace_summary(r["laps"])["valid"],
@@ -294,10 +341,26 @@ def chart_trace(result, video=None):
 
 def show_corners():
     st.title("弯道与参考圈")
+    view = st.radio("分析视图", ["全圈遥测", "单弯分析", "Sebring 对比示例"], horizontal=True,
+                    key="reference_view", label_visibility="collapsed")
+    if view == "全圈遥测":
+        render_full_lap(records, samples)
+    elif view == "单弯分析":
+        show_corner_segment()
+    else:
+        render_timing_demo()
+
+
+def show_corner_segment():
     if not current:
-        st.info("先导入本机 .ibt 遥测，用这份记录的布局和距离对照参考圈。")
+        st.info("在侧栏选择有记录的车型和布局。也可以从赛前工作台导入 .ibt。")
         return
-    meta, df = current["meta"], samples(current)
+    meta = current["meta"]
+    try:
+        df = samples(current)
+    except (OSError, PolarsError):
+        st.error("这份记录的采样文件无法读取。请选择其他记录。")
+        return
     key = f"corners:{meta['track_id']}:{meta['track']}"
     saved = store.get_setting(key)
     initial_corners, map_note = default_segments(meta)
@@ -572,6 +635,6 @@ def show_archive():
                 st.write(e.get("feedback") or e["recommendation"]["feeling"] or "未填写反馈")
 
 
-{"车辆工作台": lambda: render_vehicle_workbench(records, samples), "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
+{"车辆工作台": render_vehicle_workbench, "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
  "试跑验证": show_validation, "设置档案": show_archive, "赛事报名": show_registration,
  "参数与搭配": lambda: render_knowledge(store, current, car, selected_track)}[page]()
