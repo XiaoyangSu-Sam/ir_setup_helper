@@ -46,6 +46,17 @@ try {
         '_internal/endurance/ui_assets/timing-wall.js'
         '_internal/endurance/ui_assets/video-reference.html'
         '_internal/endurance/ui_assets/video-reference.js'
+        '_internal/endurance/ui_assets/garage/index.html'
+        '_internal/endurance/ui_assets/garage/embed.js'
+        '_internal/endurance/ui_assets/garage/dashboard.js'
+        '_internal/endurance/ui_assets/garage/porsche.js'
+        '_internal/endurance/ui_assets/garage/ferrari.js'
+        '_internal/endurance/ui_assets/garage/dashboard.css'
+        '_internal/endurance/ui_assets/garage/garage.css'
+        '_internal/endurance/ui_assets/garage/911-GT3-R-992.webp'
+        '_internal/endurance/ui_assets/garage/296-GT3.webp'
+        '_internal/endurance/ui_assets/garage/Rajdhani-SemiBold.ttf'
+        '_internal/endurance/ui_assets/garage/OFL.txt'
     )
     foreach ($asset in $assets) {
         if (!(Test-Path -LiteralPath (Join-Path $program $asset))) { throw "Missing bundled asset: $asset" }

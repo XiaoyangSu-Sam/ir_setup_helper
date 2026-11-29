@@ -13,9 +13,41 @@ def offline(monkeypatch):
     monkeypatch.setattr('endurance.ui_baseline.current_installation', lambda: {'build': '2026.11.02.01', 'source': '测试安装版本', 'path': 'test/version_system.txt'})
 
 
-def open_app(root, monkeypatch):
+def open_app(root, monkeypatch, page="赛前工作台"):
     monkeypatch.setenv("ENDURANCE_DATA_DIR", str(root))
-    return AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30).run()
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30)
+    if page is not None:
+        app.session_state["workspace_page"] = page
+    return app.run()
+
+
+def test_vehicle_workbench_is_the_default_and_other_workspaces_still_open(tmp_path, monkeypatch):
+    app = open_app(tmp_path / "data", monkeypatch, page=None)
+    workspace = next(widget for widget in app.radio if widget.key == "workspace_page")
+    assert workspace.value == "车辆工作台"
+    assert not app.exception
+    assert any(frame.proto.component_name == "endurance.ui_garage.vehicle_garage"
+               for frame in app.get("component_instance"))
+    assert all(widget.label != "当前驾驶记录" for widget in app.selectbox)
+
+    workspace.set_value("赛前工作台").run()
+    assert not app.exception
+    assert any(widget.label == "推荐依据" for widget in app.radio)
+
+
+def test_opening_vehicle_workbench_preserves_analysis_record(make_ibt, tmp_path, monkeypatch):
+    root = tmp_path / "data"
+    db = Store(root)
+    db.import_file(make_ibt(name="older.ibt"))
+    db.import_file(make_ibt(name="newer.ibt", epoch=1700003600))
+    expected = db.list_records()[1]["id"]
+    db.close()
+
+    app = open_app(root, monkeypatch)
+    next(w for w in app.selectbox if w.label == "当前驾驶记录").set_value(expected).run()
+    app.radio(key="workspace_page").set_value("车辆工作台").run()
+    app.radio(key="workspace_page").set_value("赛前工作台").run()
+    assert next(w for w in app.selectbox if w.label == "当前驾驶记录").value == expected
 
 
 def test_source_edition_can_open_registration_workspace(tmp_path, monkeypatch):

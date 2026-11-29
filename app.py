@@ -24,6 +24,7 @@ from endurance.snapshot_files import export_snapshot
 from endurance.trial import trial_defaults
 from endurance.knowledge import initial_baseline
 from endurance.ui_guidance import render_guidance, render_knowledge, subjective_validation
+from endurance.ui_garage import render_vehicle_workbench
 from endurance.ui_adjustment import render_automatic_checks
 from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import show_registration, show_updates
@@ -103,26 +104,37 @@ by_id = {r["id"]: r for r in records}
 profile = store.get_setting("profile", {"race_hours": 4.0, "stint_minutes": 60,
     "preference": "车头响应积极、弯中愿意转向；保留可控车尾与有竞争力的长距离稳定性。", "symptom": "弯中推头", "feeling": ""})
 
+
+def analysis_selection(label, options, *, key, format_func):
+    saved_key = f"analysis_selection:{key}"
+    saved = st.session_state.get(saved_key)
+    selection = st.selectbox(label, options, index=options.index(saved) if saved in options else 0,
+                             key=key, format_func=format_func)
+    st.session_state[saved_key] = selection
+    return selection
+
+
 with st.sidebar:
     st.markdown('<div class="eyebrow">ENDURANCE LAB / PERSONAL</div>', unsafe_allow_html=True)
     st.title("耐力调教")
     st.caption("更愿意转向，也能稳定跑下去。")
-    page = st.radio("工作区", ["赛前工作台", "驾驶记录", "弯道与参考圈", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
+    page = st.radio("工作区", ["车辆工作台", "赛前工作台", "驾驶记录", "弯道与参考圈", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
                     label_visibility="collapsed", key="workspace_page")
     st.divider()
-    cars = list(dict.fromkeys(["ferrari296gt3"] + [r["meta"]["car"] for r in records]))
-    car = st.selectbox("车辆", cars, format_func=lambda x: "Ferrari 296 GT3" if x == "ferrari296gt3" else x)
-    tracks = list(dict.fromkeys([("262", "nurburgring combinedshortb")] +
-                                [(r["meta"]["track_id"], r["meta"]["track"]) for r in records if r["meta"]["car"] == car]))
-    selected_track = st.selectbox("赛道布局", tracks, format_func=lambda x: "纽博格林 · Gesamtstrecke VLN" if x == ("262", "nurburgring combinedshortb") else x[1])
-    available = [r for r in records if r["meta"]["car"] == car and (r["meta"]["track_id"], r["meta"]["track"]) == selected_track]
-    if available:
-        record_id = st.selectbox("当前驾驶记录", [r["id"] for r in available], format_func=lambda x: record_label(by_id[x]), key=f"current_record:{car}:{selected_track[0]}")
-        current = by_id[record_id]
-    else:
-        current = None
-        st.caption("该组合暂无本机记录")
-    st.divider()
+    if page != "车辆工作台":
+        cars = list(dict.fromkeys(["ferrari296gt3"] + [r["meta"]["car"] for r in records]))
+        car = analysis_selection("车辆", cars, key="analysis_car", format_func=lambda x: "Ferrari 296 GT3" if x == "ferrari296gt3" else x)
+        tracks = list(dict.fromkeys([("262", "nurburgring combinedshortb")] +
+                                    [(r["meta"]["track_id"], r["meta"]["track"]) for r in records if r["meta"]["car"] == car]))
+        selected_track = analysis_selection("赛道布局", tracks, key=f"analysis_track:{car}", format_func=lambda x: "纽博格林 · Gesamtstrecke VLN" if x == ("262", "nurburgring combinedshortb") else x[1])
+        available = [r for r in records if r["meta"]["car"] == car and (r["meta"]["track_id"], r["meta"]["track"]) == selected_track]
+        if available:
+            record_id = analysis_selection("当前驾驶记录", [r["id"] for r in available], format_func=lambda x: record_label(by_id[x]), key=f"current_record:{car}:{selected_track[0]}")
+            current = by_id[record_id]
+        else:
+            current = None
+            st.caption("该组合暂无本机记录")
+        st.divider()
     st.caption("本机处理 · 只读游戏数据\n\n比赛时长和单段时长分别记录")
     if st.button("刷新记录与状态", width="stretch"):
         st.rerun()
@@ -540,6 +552,6 @@ def show_archive():
                 st.write(e.get("feedback") or e["recommendation"]["feeling"] or "未填写反馈")
 
 
-{"赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
+{"车辆工作台": render_vehicle_workbench, "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
  "试跑验证": show_validation, "设置档案": show_archive, "赛事报名": show_registration,
  "参数与搭配": lambda: render_knowledge(store, current, car, selected_track)}[page]()
