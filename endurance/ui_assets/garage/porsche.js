@@ -106,7 +106,7 @@ return group('TIRE TYPE',row('type'))+pair(parts[0],parts[1])+pair(parts[2],part
 const chassis=()=>{const corners=codes.map((c,i)=>group(wheels[i],ro('Corner weight',[3280,3281,4021,4021][i]+' N')+rows(['h','gap','sp','cam'].map(k=>c+k))));
 return '<div class="ref" style="margin:0 0 8px">只读数据 · 截图基准</div>'+pair(group('FRONT, BRAKES, LIGHTS',rows(['farb','toeF','fuel','mcF','mcR','pads','led'])),group('IN-CAR ADJUSTMENTS',rows(['bias','abs','tc','throttle','dash'])+ro('%F WtDist','44.9%')+ro('Cross weight','50.0%')))+ro('Center front splitter height','55.4 mm')+pair(...corners.slice(0,2))+pair(...corners.slice(2))+pair(group('REAR',rows(['rarb','toeR','wing'])),group('GEARS / DIFFERENTIAL',rows(['gear','faces','diff'])))};
 const dampers=()=>['front','rear'].map(a=>group(a.toUpperCase()+' DAMPERS',rows(dlabels.map((_,i)=>a+i)))).join('');
-const notes=()=>'<div class="notes">'+[
+const notes=()=>'<div class="notes"><p>'+esc(garageSteps.notesStatus('porsche'))+'</p>'+[
 ['DRIVER AIDS · 仪表灯','前轮抱死亮紫灯，后轮抱死亮黄灯。灯的位置对应车轮，亮一盏到四盏表示由轻到重。蓝灯表示牵引力控制介入。'],
 ['NOTES · 基准设定','Baseline 偏稳定，采用最大下压力。Wet 配雨胎；Sprint 为 50% 油量，约 25–30 分钟；Endurance 为满油，适合约一小时及以上。Fixed 接近高下压力短赛设定。北环专用设定采用 70 mm 最低车高。车检失败时，原文建议先核对车高。'],
 ['赛道与下压力','未列出的赛道从高下压力起步。原文按最高车速给出参考：低于 250 km/h 取高下压力，250–270 km/h 取中等，高于 270 km/h 取低至最低。高速弯、海拔与环境温度也会改变选择。选手可以在游戏 Garage 的 NOTES 和车型手册中核对赛道范围。'],

@@ -17,6 +17,7 @@ import streamlit as st
 from endurance.analysis import (compare_corner, compare_runs, compatibility, default_segments, endurance_coverage, repeated_corner,
                                 lap_frame, pace_summary, validate_corners)
 from endurance.ibt import IBTError, is_simulated
+from endurance.game_version import read_installed_build
 from endurance.paths import data_dir, setup_files, telemetry_dir
 from endurance.rules import setup_difference
 from endurance.service import Watcher
@@ -26,12 +27,14 @@ from endurance.trial import trial_defaults
 from endurance.knowledge import initial_baseline
 from endurance.ui_guidance import choose_baseline, render_guidance, render_knowledge, subjective_validation
 from endurance.ui_garage import render_vehicle_workbench
+from endurance.ui_personal_vehicle import render_personal_vehicle
 from endurance.ui_reference import render_full_lap, render_timing_demo
 from endurance.ui_adjustment import render_automatic_checks
 from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import open_registration, show_registration, show_updates
 from endurance.ui_theme import CURRENT, REFERENCE, WARNING, app_css, show_chart
 from endurance.ui_video_reference import choose_video_reference, render_video_comparison
+from endurance.vehicle_season import CAR_NAMES, FIELD_NAMES, load_season, vehicle_status
 
 st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide")
 st.html(app_css())
@@ -130,10 +133,10 @@ with st.sidebar:
     st.html('<div class="el-wordmark">ENDURANCE LAB</div>')
     st.title("耐力调教")
     st.caption("更愿意转向，也能稳定跑下去。")
-    page = st.radio("工作区", ["赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
+    page = st.radio("工作区", ["赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "车辆资料", "赛事报名"],
                     label_visibility="collapsed", key="workspace_page")
     st.divider()
-    if page not in {"车辆工作台", "赛事报名", "弯道与参考圈"} or (
+    if page not in {"车辆工作台", "车辆资料", "赛事报名", "弯道与参考圈"} or (
         page == "弯道与参考圈" and st.session_state.get("reference_view") == "单弯分析"
     ):
         cars = list(dict.fromkeys(["ferrari296gt3"] + [r["meta"]["car"] for r in records]))
@@ -257,6 +260,39 @@ def show_plan():
                 files = setup_files(car)
                 st.write("\n".join(f"• {p.name}" for p in files) if files else "没有找到本车型的个人 .sto 文件。")
                 st.caption("文件名仅供查找，不据此宣称设置适用于当前版本或赛道。")
+
+
+def show_vehicle_info():
+    st.title("车辆资料")
+    car = st.selectbox("车型", list(CAR_NAMES), format_func=CAR_NAMES.get, key="vehicle-information-car")
+    season = load_season()
+    installed = read_installed_build()
+    car_data = season["cars"][car]
+    with st.expander("随工具发布的 GT3 资料", expanded=True):
+        st.caption(f"{season['season']} · iRacing {season['build']} · {season['reviewed_on']} 复核")
+        problem = vehicle_status(season, installed, car)
+        if problem:
+            st.info(problem)
+        else:
+            st.success(f"版本匹配 · 车辆包 {car_data['component']}")
+        for change in (*car_data["changes"], *season["shared"]):
+            st.write(change["text"])
+            st.markdown(f"[iRacing {change['build']} 更新公告]({season['releases'][change['build']]})")
+        st.caption(car_data["notes_status"])
+        st.markdown(f"[查看官方车型手册]({car_data['manual']})")
+        with st.expander("本赛季官方公告"):
+            for build, url in sorted(season["releases"].items(), reverse=True):
+                st.markdown(f"[iRacing {build}]({url})")
+        with st.expander("档位资料与待复核项"):
+            rows = [
+                {"参数": FIELD_NAMES.get(field, field), "状态": "手册已复核" if rule["basis"] == "manual" else "Garage 已复核",
+                 "依据": rule["note"]}
+                for field, rule in car_data["rules"].items()
+            ]
+            rows.extend({"参数": FIELD_NAMES.get(field, field), "状态": "待复核", "依据": note}
+                        for field, note in car_data["pending"].items())
+            st.table(rows)
+    render_personal_vehicle(store, car, installed)
 
 
 def show_data():
@@ -627,4 +663,4 @@ def show_archive():
 
 {"车辆工作台": render_vehicle_workbench, "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
  "试跑验证": show_validation, "设置档案": show_archive, "赛事报名": show_registration,
- "参数与搭配": lambda: render_knowledge(store, current, car, selected_track)}[page]()
+ "参数与搭配": lambda: render_knowledge(store, current, car, selected_track), "车辆资料": show_vehicle_info}[page]()

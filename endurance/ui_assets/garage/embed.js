@@ -11,6 +11,12 @@ if (window.parent !== window) {
     }
   };
 
+  window.addEventListener("message", event => {
+    if (event.source === window.parent && event.origin === location.origin &&
+        event.data?.type === "streamlit:render") {
+      garageSteps.configure(event.data.args?.season_profile);
+    }
+  });
   send("streamlit:componentReady", { apiVersion: 1 });
   new ResizeObserver(fit).observe(workbench);
   fit();

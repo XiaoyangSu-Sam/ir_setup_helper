@@ -54,6 +54,7 @@ function summary(){
  q('#sw-portrait').alt=c.name+' 前侧视透明线稿';
  renderSetup();
  q('#sw-origin').textContent=c.origin;q('#sw-context').textContent=state.track==='general'?'GENERAL · 通用':'SEBRING · INTERNATIONAL';
+ q('#sw-season').textContent=garageSteps.notice(state.car);
  activateCar();documents();
 }
 q('#sw-car').addEventListener('change',e=>{state.car=e.target.value;summary()});
@@ -159,5 +160,5 @@ q('#export-list').onclick=()=>{
 };
 
 
-summary();
+garageSteps.ready.then(summary);
 })();

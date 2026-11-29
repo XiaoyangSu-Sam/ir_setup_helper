@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "class": "GT3",
+  "season": "2026 S4",
+  "build": "2026.11.02.01",
+  "reviewed_on": "2026-11-29",
+  "releases": {
+    "2026.09.09.01": "https://support.iracing.com/support/solutions/articles/31000179517",
+    "2026.09.11.01": "https://support.iracing.com/support/solutions/articles/31000179637-2026-season-4-hotfix-1-release-notes-2026-09-11-01-",
+    "2026.10.01.01": "https://support.iracing.com/support/solutions/articles/31000179767-2026-season-4-patch-1-release-notes-2026-10-01-01-",
+    "2026.11.02.01": "https://support.iracing.com/support/solutions/articles/31000179983-2026-season-4-patch-2-release-notes-2026-11-02-01-"
+  },
+  "release_text_sha256": {
+    "2026.09.09.01": "3f2377e49024a57c91718a447b38dbeb928f5911955e6880130479cde7ec481b",
+    "2026.09.11.01": "38ae0f828dcdac2ec92d4538a884d81751d662746651fce2a297bbb8ad41283a",
+    "2026.10.01.01": "9f707eab94f918da9dfc0adb62d1e929053f22bbbbe9574117eaa3f99015e9ba",
+    "2026.11.02.01": "5238608dd13906933da630551bd8c32a0d33c1d057964998161a14320ab4a373"
+  },
+  "shared": [
+    {
+      "build": "2026.09.09.01",
+      "text": "GT3 默认规则下，先完成加油再动防倾杆或尾翼，尾翼可与防倾杆和换胎同时调整；加油和换胎期间不能修车。此版本还改了进站换胎流程、更新了官方调教，并修复了组队换手后可能沿用雨胎 TC 设置的问题。"
+    }
+  ],
+  "cars": {
+    "ferrari296gt3": {
+      "component": "2026.09.25.02",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf",
+      "manual_sha256": "a852541b361d204294251d7c321bdfa909c134d806c8febf77d5f1ba99a7f2c0",
+      "changes": [
+        {"build": "2026.09.09.01", "text": "S4 BoP 降低了空气阻力与下压力，燃油效率略降。官方同时更新了后悬架，公告未列出新的车库档位。"}
+      ],
+      "notes_status": "本赛季 Garage NOTES 原文待复查。历史手册可用于了解仪表、参数作用和基准设置。",
+      "pending": {
+        "abs": "GT3 曾更新 ABS；本版本当前干胎档位待 Garage 复核。",
+        "tc": "TC 范围随胎型变化；已见过 4 和 5，下一档仍待本版本 Garage 核对。",
+        "bias": "本版本和主缸组合的刹车比相邻档位待核实。"
+      },
+      "rules": {
+        "type": {
+          "values": ["Dry", "Wet"], "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=12",
+          "note": "官方手册第 12 页列出干胎与雨胎。"
+        },
+        "throttle": {
+          "values": ["1 (PED)", "2 (PED)", "3 (PED)", "4 (PED)", "5 (PED)", "6 (PED)", "7 (PED)", "8 (PED)", "9 (PED)", "10 (PED)"],
+          "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=15",
+          "note": "官方手册第 15 页列出十档；已复查 2026 S4 公告。"
+        },
+        "pads": {
+          "values": ["Low friction", "Medium friction", "High friction"], "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=14",
+          "note": "官方手册第 14 页列出三种刹车片；已复查 2026 S4 公告。"
+        }
+      }
+    },
+    "porsche992rgt3": {
+      "component": "2026.09.25.02",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf",
+      "manual_sha256": "0244f2ee03a8e81da7011019d80bc7aa8bfca6633c2d1f9b5a3988eefe84c01a",
+      "changes": [
+        {"build": "2026.09.09.01", "text": "S4 BoP 增加了下压力；除高速工况外，阻力降低。发动机扭矩和燃油效率降低，官方调教也已更新。"},
+        {"build": "2026.10.01.01", "text": "调整了进站限速器的提示触发阈值。"}
+      ],
+      "notes_status": "本赛季 Garage NOTES 原文待复查。车型手册第 12 页有 TC / ABS 灯号说明，当前显示以游戏为准。",
+      "pending": {
+        "abs": "已有历史干胎 ABS 手册，GT3 更新后本版本档位待 Garage 复核。",
+        "tc": "GT3 TC 范围随胎型变化，本版本档位待 Garage 复核。",
+        "bias": "本版本和主缸组合的刹车比相邻档位待核实。"
+      },
+      "rules": {
+        "type": {
+          "values": ["Dry", "Wet"], "basis": "manual",
+          "url": "https://support.iracing.com/support/solutions/articles/31000172614-rain-enabled-content",
+          "note": "官方确认此车型支持雨地；Garage 参考中的胎型为干胎与雨胎。"
+        },
+        "throttle": {
+          "values": ["1", "2", "3"], "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf#page=17",
+          "note": "官方手册第 17 页列出三档；已复查 2026 S4 公告。"
+        },
+        "pads": {
+          "values": ["Low friction", "Medium friction", "High friction"], "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf#page=16",
+          "note": "官方手册第 16 页列出三种刹车片；已复查 2026 S4 公告。"
+        },
+        "gear": {
+          "values": ["Short Stack", "FIA", "Daytona"], "basis": "manual",
+          "url": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf#page=20",
+          "note": "官方手册第 20 页列出三组齿比；已复查 2026 S4 公告。"
+        }
+      }
+    }
+  }
+}

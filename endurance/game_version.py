@@ -66,15 +66,15 @@ def read_installed_build(roots=None):
             if build:
                 result = {'build': build, 'source': '本机 iRacing 安装版本', 'path': str(path),
                           'checked_at': datetime.now(timezone.utc).isoformat(), 'car_components': {}}
-                component = Path(root) / 'cars' / 'ferrari296gt3' / 'version.txt'
-                try:
-                    with component.open('rb') as f:
-                        component_raw = f.read(257)
-                    component_build = normalize_build(component_raw.decode('utf-8-sig')) if len(component_raw) <= 256 else None
-                    if component_build:
-                        result['car_components']['ferrari296gt3'] = {'build': component_build, 'path': str(component)}
-                except (OSError, UnicodeError):
-                    pass
+                for car in ('ferrari296gt3', 'porsche992rgt3'):
+                    component = Path(root) / 'cars' / car / 'version.txt'
+                    try:
+                        with component.open('rb') as f:
+                            component_raw = f.read(257)
+                        if len(component_raw) <= 256 and (component_build := normalize_build(component_raw.decode('utf-8-sig'))):
+                            result['car_components'][car] = {'build': component_build, 'path': str(component)}
+                    except (OSError, UnicodeError):
+                        continue
                 return result
         except (OSError, UnicodeError):
             continue

@@ -389,6 +389,11 @@ function mountFerrari(root,onUpdate){
     bars.querySelector('[aria-label="'+name+'"]').focus({preventScroll:true});
    });
    bars.append(row);
+   if(slider.disabled){
+    const note=document.createElement('small');
+    note.textContent=steps.note;
+    bars.append(note);
+   }
   }
   const unavailable=document.createElement('p');
   unavailable.textContent='高速平衡、尾翼和刹车比的相邻 Garage 档位待核实。';
