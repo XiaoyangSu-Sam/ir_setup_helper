@@ -29,6 +29,7 @@ if(!token){token=randomBytes(32).toString('hex');await writeFile(join(data,'acce
 token=token.trim();
 const store=new Store(join(data,'tasks.sqlite'));
 installTeamPlan(store.db);
+store.closeUnverified(Date.now());
 let scanningTeams=false,catalogScan=null;
 const readJson=async name=>JSON.parse(await readFile(join(data,name),'utf8').catch(()=>'null'));
 async function catalog(date){
@@ -291,6 +292,14 @@ const server=http.createServer(async(req,res)=>{
       if(scanningTeams||navigating)throw Error('iRacing 客户端正在被其他操作使用，请稍候。');
       return send(res,200,await scheduler.withdrawTeam(b.id));
     }
+    if(path==='/api/team-appointments/check-receipt'){
+      if(scanningTeams||navigating)throw Error('iRacing 正在被其他操作使用，请稍候再核对回执。');
+      return send(res,200,await scheduler.checkTeamReceipt(b.id));
+    }
+    if(path==='/api/team-appointments/observation'){
+      if(typeof b.observed!=='boolean')throw Error('请选择要保存或撤销的用户观察。');
+      return send(res,200,store.recordTeamObservation(b.id,b.phase,b.observed));
+    }
     if(path==='/api/team-plan'){validateChoice(b,await catalog(b.weekend||b.localStart?.slice(0,10)));validateMembers(b,/^[1-9]\d{0,15}$/.test(b.teamId||'')?await readJson('members-'+b.teamId+'.json'):null);return send(res,200,saveTeamPlan(store.db,b));}
     if(path==='/api/team-plan/check'){
       const plan=readTeamPlan(store.db);
@@ -326,7 +335,7 @@ const server=http.createServer(async(req,res)=>{
       send(res,200,job);void scheduler.tick();return;
     }
     if(path==='/api/cancel')return send(res,200,store.cancel(b.id,readTeamPlan(store.db).revision));
-    if(path==='/api/resolve'){if(b.confirmed!==true)throw Error('请先自行核实 iRacing 客户端');return send(res,200,store.resolve(b.id));}
+    if(path==='/api/resolve'){if(b.confirmed!==true)throw Error('请确认是否停止自动核对。');return send(res,200,store.resolve(b.id));}
     if(path==='/api/rules')return send(res,200,{id:store.addRule(b)});
     if(path==='/api/rules/disable'){store.disableRule(b.id);return send(res,200,{ok:true});}
     return send(res,404,{error:'Not found'});

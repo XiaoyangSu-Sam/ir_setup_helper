@@ -20,7 +20,7 @@ const build=(changes={})=>makeTeamAppointment({...plan,...changes},event,directo
 function fixture(overrides={},kind='team_then_join'){
   let state={...build({kind}),id:'job',status:'waiting'};
   const calls=[], receipts={team:false,driver:false};
-  const store={get:()=>state,updateTeam:(id,status,note,progress)=>state={...state,status,note,teamProgress:progress}};
+  const store={get:()=>state,updateTeam:(id,status,note,progress,steps,receipts)=>state={...state,status,note,teamProgress:progress,teamSteps:steps,teamReceipts:receipts},closeUnverified:()=>{},recordVerification:()=>{}};
   const adapter={
     prepare:async(j,phase)=>{calls.push('prepare:'+phase);return receipts[phase]?{confirmed:true}:{action:true};},
     submit:async(j,phase)=>{calls.push('submit:'+phase);receipts[phase]=true;return {invoked:true};},
@@ -225,4 +225,64 @@ test('a cancelled run cannot submit after a fresh appointment replaces the same 
     assert.equal(store.get(first.id).status,'waiting');
     assert.equal(store.get(first.id).revision,appointment.revision+1);
   }finally{store.close();}
+});
+
+test('a closed unverified appointment preserves its history and does not block the next appointment',{skip:!Store},async()=>{
+  const store=new Store(':memory:');
+  try{
+    const appointment=build({kind:'team_registration'});
+    const old=store.addTeam({...appointment,key:'previous',startUtc:'2026-11-28T05:30:00Z'});
+    store.updateTeam(old.id,'uncertain','Original waiting receipt',{...old.teamProgress,team:'unconfirmed'});
+    const future=store.addTeam(appointment);
+    const calls=[];
+    const adapter={prepare:async job=>{calls.push(job.id);return {};},submit:async()=>({invoked:true}),verify:async()=>true};
+    await new Scheduler(store,null,()=>within,adapter).tick();
+    assert.equal(store.get(old.id).status,'closed_unverified');
+    assert.equal(store.get(old.id).teamProgress.team,'unconfirmed');
+    assert.equal(store.historyDetail(old.id).events.some(event=>event.note==='Original waiting receipt'),true);
+    assert.deepEqual(calls,[future.id]);
+    assert.equal(store.get(future.id).status,'succeeded');
+    assert.equal(store.history({status:'closed_unverified'}).total,1);
+  }finally{store.close();}
+});
+
+test('manual observation records the stage without marking success or changing the other stage',{skip:!Store},()=>{
+  const store=new Store(':memory:');
+  try{
+    const job=store.addTeam(build());
+    store.updateTeam(job.id,'uncertain','No machine receipt',{team:'unconfirmed',driver:'waiting'});
+    store.closeUnverified(Date.parse(startUtc));
+    const saved=store.recordTeamObservation(job.id,'team');
+    assert.equal(saved.status,'closed_unverified');
+    assert.deepEqual(saved.teamProgress,{team:'unconfirmed',driver:'waiting'});
+    assert.equal(saved.teamObservations.team.source,'user_reported');
+    assert.equal(saved.teamObservations.driver,undefined);
+    assert.equal(store.historyDetail(job.id).events.some(event=>event.status==='team_observation'),true);
+  }finally{store.close();}
+});
+
+test('manual recheck reads the receipt once and never submits the appointment',{skip:!Store},async()=>{
+  const store=new Store(':memory:');
+  try{
+    const job=store.addTeam(build());
+    store.updateTeam(job.id,'uncertain','No machine receipt',{team:'unconfirmed',driver:'waiting'});
+    let reads=0;
+    const adapter={verify:async()=>{reads++;return true;}};
+    const current=await new Scheduler(store,null,()=>within,adapter).checkTeamReceipt(job.id);
+    assert.equal(current.teamProgress.team,'confirmed');
+    assert.equal(current.teamProgress.driver,'waiting');
+    assert.equal(current.verification.phase,'team');
+    assert.equal(reads,1);
+  }finally{store.close();}
+});
+
+test('retains separate machine acknowledgement and verification timestamps',async()=>{
+  const f=fixture();
+  await runTeamAppointment(f.store,f.adapter,f.job,()=>within);
+  assert.ok(f.job.teamReceipts.team.acknowledgedAt);
+  assert.equal(f.job.teamReceipts.team.source,'iracing_client');
+  assert.equal(f.job.teamReceipts.driver,undefined);
+  await runTeamAppointment(f.store,f.adapter,f.job,()=>within+1000);
+  assert.equal(f.job.teamReceipts.team.confirmedAt,new Date(within).toISOString());
+  assert.equal(f.job.teamReceipts.driver.confirmedAt,new Date(within+1000).toISOString());
 });

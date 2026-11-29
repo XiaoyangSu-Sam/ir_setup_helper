@@ -54,17 +54,45 @@ export class Store{
       throw Error('同场次的车队已有预约。请先查看或取消之前的预约。');
     return saved;
   }
-  updateTeam(id,status,note,progress,steps){
+  updateTeam(id,status,note,progress,steps,receipts){
     const before=this.get(id);
     if(!before||before.kind!=='team_appointment')throw Error('车队预约不存在。');
     steps??=before.teamSteps||{};
+    receipts??=before.teamReceipts||{};
     if(before.status===status&&before.note===note&&JSON.stringify(before.teamProgress)===JSON.stringify(progress)&&
-       JSON.stringify(before.teamSteps||{})===JSON.stringify(steps))return before;
+       JSON.stringify(before.teamSteps||{})===JSON.stringify(steps)&&JSON.stringify(before.teamReceipts||{})===JSON.stringify(receipts))return before;
     this.db.exec('BEGIN IMMEDIATE');
     try{
-      this.db.prepare("UPDATE jobs SET payload=json_set(payload,'$.teamProgress',json(?),'$.teamSteps',json(?)),status=?,note=?,updated=? WHERE id=?")
-        .run(JSON.stringify(progress),JSON.stringify(steps),status,note,new Date().toISOString(),id);
+      this.db.prepare("UPDATE jobs SET payload=json_set(payload,'$.teamProgress',json(?),'$.teamSteps',json(?),'$.teamReceipts',json(?)),status=?,note=?,updated=? WHERE id=?")
+        .run(JSON.stringify(progress),JSON.stringify(steps),JSON.stringify(receipts),status,note,new Date().toISOString(),id);
       this.event(id,status,note);
+      this.db.exec('COMMIT');
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
+    return this.get(id);
+  }
+  closeUnverified(now){
+    const rows=this.db.prepare("SELECT id,payload FROM jobs WHERE status='uncertain'").all();
+    for(const row of rows){
+      if(Date.parse(JSON.parse(row.payload).startUtc)<=now)
+        this.set(row.id,'closed_unverified','报名窗口已结束，助手未取得完整回执。已停止自动核对，后续预约可继续执行。');
+    }
+  }
+  recordTeamObservation(id,phase,observed=true){
+    const job=this.get(id);
+    if(job?.kind!=='team_appointment'||!['uncertain','closed_unverified','reviewed'].includes(job.status)||
+       !['team','driver'].includes(phase)||!['unconfirmed','waiting'].includes(job.teamProgress?.[phase])||typeof observed!=='boolean')
+      throw Error('这项报名状态不能记录用户观察。');
+    const observations={...job.teamObservations};
+    if(Boolean(observations[phase])===observed)return job;
+    const at=new Date().toISOString();
+    if(observed)observations[phase]={source:'user_reported',reportedAt:at};
+    else delete observations[phase];
+    const label=phase==='team'?'整队已报名':'本人已登记';
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      this.db.prepare("UPDATE jobs SET payload=json_set(payload,'$.teamObservations',json(?)),updated=? WHERE id=?")
+        .run(JSON.stringify(observations),at,id);
+      this.event(id,'team_observation',observed?'用户在 iRacing 看到'+label+'。':'用户撤销了「'+label+'」的观察记录。');
       this.db.exec('COMMIT');
     }catch(error){this.db.exec('ROLLBACK');throw error;}
     return this.get(id);
@@ -108,14 +136,14 @@ export class Store{
       return cancelled;
     }catch(error){this.db.exec('ROLLBACK');throw error;}
   }
-  resolve(id){const j=this.get(id);if(!j||j.status!=='uncertain')throw Error('只有结果待核实的任务可以结束跟踪');return this.set(id,'reviewed','用户已自行核实客户端并结束跟踪；不代表报名成功，没有执行退赛');}
+  resolve(id){const j=this.get(id);if(!j||j.status!=='uncertain')throw Error('只有等待回执的任务可以停止自动核对');return this.set(id,'reviewed','用户停止自动核对。保留当时的报名和退赛状态。');}
   rules(){return this.db.prepare('SELECT * FROM rules ORDER BY rowid DESC').all();}
   addRule({weekday,time,mode}){if(!Number.isInteger(weekday)||weekday<0||weekday>6||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!['verify','live'].includes(mode))throw Error('每周预约参数不正确');const id=randomUUID();this.db.prepare('INSERT INTO rules VALUES(?,?,?,?,1)').run(id,weekday,time,mode);return id;}
   disableRule(id){this.db.prepare('UPDATE rules SET enabled=0 WHERE id=?').run(id);}
   events(){return this.db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 100').all();}
   history({page=0,status='all'}={}){
     if(!Number.isInteger(page)||page<0||page>100000)throw Error('历史页码无效');
-    const states=['all','waiting','blocked','submitting','uncertain','succeeded','checked','cancelled','expired','reviewed','withdrawn'];
+    const states=['all','waiting','blocked','submitting','uncertain','closed_unverified','succeeded','checked','cancelled','expired','reviewed','withdrawn'];
     if(!states.includes(status))throw Error('历史状态无效');
     const where=status==='all'?'':' WHERE status=?',args=status==='all'?[]:[status];
     const total=this.db.prepare('SELECT count(*) n FROM jobs'+where).get(...args).n;

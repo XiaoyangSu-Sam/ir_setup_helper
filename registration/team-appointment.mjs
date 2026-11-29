@@ -44,6 +44,7 @@ export function makeTeamAppointment(plan,event,directory,now=Date.now()){
 export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=()=>false,checkNow=false){
   const progress={...job.teamProgress};
   const steps={...job.teamSteps};
+  const receipts=structuredClone(job.teamReceipts||{});
   const phase=['team','driver'].find(key=>['waiting','unconfirmed'].includes(progress[key]));
   if(!phase||paused())return;
   const start=Date.parse(job.startUtc);
@@ -51,7 +52,7 @@ export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=(
     const current=store.get(job.id);
     return current?.revision===job.revision?current:null;
   };
-  const state=(status,note)=>{if(active())store.updateTeam(job.id,status,note,progress,steps);};
+  const state=(status,note)=>{if(active())store.updateTeam(job.id,status,note,progress,steps,receipts);};
   let currentStep;
   const report=(key,result)=>{
     const live=active();
@@ -60,15 +61,28 @@ export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=(
     steps[key]=result;
     state(live.status,stepNames[key]+(result==='checking'?' · 正在核对':' · 已确认'));
   };
-  const description=phase==='team'?'整队报名':'本人加入';
+  const description=phase==='team'?'整队报名':'本人登记';
+  const saveReceipt=fields=>{receipts[phase]={...receipts[phase],...fields};};
+  async function verify(){
+    const current=active();
+    if(!current)return false;
+    let confirmed=false,unavailable=false;
+    try{confirmed=await adapter.verify(current,phase);}
+    catch{unavailable=true;}
+    if(active()?.status!==current.status)return false;
+    const message=confirmed?'iRacing 已显示匹配的'+description+'回执。':unavailable?'暂时无法读取 iRacing。':'尚未在 iRacing 读到匹配的'+description+'回执。';
+    store.recordVerification(job.id,{phase,checkedAt:new Date(now()).toISOString(),confirmed,message});
+    return confirmed;
+  }
   const confirm=()=>{
+    saveReceipt({confirmedAt:new Date(now()).toISOString(),source:'iracing_client'});
     progress[phase]='confirmed';
     if(phase==='team')steps.submit='confirmed';
     if(phase==='team'&&progress.driver==='waiting')state('waiting','整队报名已确认；等待核对并加入本人。');
     else state('succeeded',job.bookingMode==='team_then_join'?'整队报名和本人加入均已确认。':description+'已确认。');
   };
   if(job.status==='uncertain'){
-    try{if(await adapter.verify(job,phase)&&active()?.status==='uncertain')confirm();}catch{/* Pending evidence stays pending. */}
+    if(now()<start&&await verify()&&active()?.status==='uncertain')confirm();
     return;
   }
   if(!ready(active()?.status)||(now()<teamCheckFrom(job)&&(!checkNow||job.registrationKind==='confirmed')))return;
@@ -99,7 +113,11 @@ export async function runTeamAppointment(store,adapter,job,now=Date.now,paused=(
       state('blocked',result.reason||description+'执行前条件已变化。');
       return;
     }
-    if(await adapter.verify(job,phase)){confirm();return;}
+    if(result?.invoked===true){
+      saveReceipt({acknowledgedAt:new Date(now()).toISOString()});
+      state('submitting','助手收到'+description+'的点击回执，正在核对 iRacing 结果。');
+    }
+    if(await verify()){confirm();return;}
     if(phase==='team')steps.submit='unconfirmed';
     state('uncertain',description+'已提交，正在等待 iRacing 确认。若客户端出现新的确认步骤，请查看 iRacing；助手只核实结果。');
   }catch(error){

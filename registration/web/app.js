@@ -10,7 +10,7 @@ let latestJobs=[],savingTask=false,watchedJobId=null;
 let displayedStatusError=null,executionPaused=false;
 let teamImmediateCheck=false;
 try{watchedJobId=localStorage.getItem('iracing-last-job');}catch{}
-const statuses={waiting:'等待执行',blocked:'等待条件满足',submitting:'正在提交',uncertain:'结果待核实',succeeded:'报名已确认',withdrawn:'整队已退出',checked:'检查通过 · 未报名',cancelled:'预约已取消',expired:'已错过目标场次',reviewed:'已人工核实并结束跟踪'};
+const statuses={waiting:'等待执行',blocked:'等待条件满足',submitting:'正在提交',uncertain:'等待回执',closed_unverified:'窗口已结束 · 回执未确认',succeeded:'报名已确认',withdrawn:'整队已退出',checked:'检查通过 · 未报名',cancelled:'预约已取消',expired:'已错过目标场次',reviewed:'已手动停止核对',team_observation:'用户观察'};
 const fmt=iso=>new Intl.DateTimeFormat('zh-CN',{timeZone:'America/Toronto',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso));
 const signupTime=s=>s.estimatedRegistrationOpenUtc||new Date(Date.parse(s.startUtc)-30*60000).toISOString();
 const sessionTimes=s=>'预计报名 '+fmt(signupTime(s))+' → 开赛 '+fmt(s.startUtc)+'（多伦多）';
@@ -40,7 +40,7 @@ function renderTaskFeedback(){
   box.textContent=sessionTimes(job)+' · '+(statuses[job.status]||job.status)+'。'+(job.requireLocked?'仅限锁屏提交。':'')+job.note;
   box.className='task-feedback'+(['succeeded','checked'].includes(job.status)?' success':'');
   if(job.status==='uncertain'&&job.verification)box.textContent+=' 最近核实：'+job.verification.message;
-  if(selected){button.disabled=true;button.textContent=({waiting:'预约已保存',blocked:'等待报名条件满足',submitting:'正在报名…',uncertain:'结果核实中',succeeded:'报名已确认',checked:'检查已通过',cancelled:'预约已取消',expired:'场次已过期',reviewed:'跟踪已结束'})[job.status]||'任务已保存';}
+  if(selected){button.disabled=true;button.textContent=({waiting:'预约已保存',blocked:'等待报名条件满足',submitting:'正在报名…',uncertain:'结果核实中',succeeded:'报名已确认',checked:'检查已通过',cancelled:'预约已取消',expired:'场次已过期',reviewed:'跟踪已结束'})[job.status]||statuses[job.status]||'任务已保存';}
 }
 function renderSnapshot(s){
   current=s;if(!s)return;

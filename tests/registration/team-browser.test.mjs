@@ -175,8 +175,8 @@ test('the modern registered-team row confirms team-only after the final Register
   const adapter=makeTeamAdapter(client.request,()=>now,async()=>{});
   let state={...plan,id:'team-only',status:'waiting',registrationOpenUtc:new Date(now-1000).toISOString(),
     teamProgress:{team:'waiting',driver:'not_requested'}};
-  const store={get:()=>state,updateTeam:(id,status,note,teamProgress,steps)=>{
-    state={...state,status,note,teamProgress:{...teamProgress},teamSteps:{...steps}};
+  const store={get:()=>state,recordVerification:()=>{},updateTeam:(id,status,note,teamProgress,steps,teamReceipts)=>{
+    state={...state,status,note,teamProgress:{...teamProgress},teamSteps:{...steps},teamReceipts};
   }};
   await runTeamAppointment(store,adapter,state,()=>now);
   assert.equal(state.status,'succeeded');
@@ -187,6 +187,18 @@ test('the modern registered-team row confirms team-only after the final Register
   assert.equal(receipt(snapshot,plan,'driver',now),false);
   assert.equal(receipt(snapshot,{...plan,driverNames:['Different Driver']},'team',now),false);
   assert.equal(receipt(snapshot,{...plan,teamName:'Different Team'},'team',now),false);
+  const resetForm=structuredClone(snapshot);
+  resetForm.nodes.find(n=>n.id==='field-:r2:').value='';
+  assert.equal(receipt(resetForm,plan,'team',now),false);
+  assert.equal(receipt(resetForm,state,'team',now),true);
+  assert.equal(receipt(resetForm,{...state,teamName:'Different Team'},'team',now),false);
+  assert.equal(receipt(resetForm,{...state,startUtc:'2026-11-29T07:00:00Z'},'team',now),false);
+  const wrongRoster=structuredClone(resetForm);
+  for(const node of wrongRoster.nodes)if(node.name?.includes('Second Driver'))node.name=node.name.replace('Second Driver','Different Driver');
+  assert.equal(receipt(wrongRoster,state,'team',now),false);
+  const wrongSelection=structuredClone(resetForm);
+  wrongSelection.nodes.find(n=>n.id==='field-:r2:').value='Another Team';
+  assert.equal(receipt(wrongSelection,state,'team',now),false);
   const withdraw=snapshot.nodes.find(n=>n.type==='ControlType.Button'&&n.name==='widthdraw-button');
   withdraw.name='Other Action';
   assert.equal(receipt(snapshot,plan,'team',now),false);
@@ -357,7 +369,7 @@ test('current client completes the appointment through the car picker, bound for
   let state={...job,id:'current',status:'waiting',bookingMode:'team_then_join',
     registrationOpenUtc:new Date(now-1000).toISOString(),teamProgress:{team:'waiting',driver:'waiting'}};
   const transitions=[];
-  const store={get:()=>state,updateTeam:(id,status,note,teamProgress,steps)=>{
+  const store={get:()=>state,recordVerification:()=>{},updateTeam:(id,status,note,teamProgress,steps)=>{
     state={...state,status,note,teamProgress:{...teamProgress},teamSteps:{...steps}};
     transitions.push(state);
   }};
@@ -389,7 +401,7 @@ test('a missing team receipt preserves prior steps and never repeats registratio
   const adapter=makeTeamAdapter(client.request,()=>now,async()=>{});
   let state={...job,id:'current-no-receipt',status:'waiting',bookingMode:'team_then_join',
     registrationOpenUtc:new Date(now-1000).toISOString(),teamProgress:{team:'waiting',driver:'waiting'}};
-  const store={get:()=>state,updateTeam:(id,status,note,teamProgress,steps)=>{
+  const store={get:()=>state,recordVerification:()=>{},updateTeam:(id,status,note,teamProgress,steps)=>{
     state={...state,status,note,teamProgress:{...teamProgress},teamSteps:{...steps}};
   }};
   await runTeamAppointment(store,adapter,state,()=>now);

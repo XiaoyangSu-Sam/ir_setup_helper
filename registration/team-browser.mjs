@@ -229,14 +229,16 @@ function driverOption(form,table,name,customerId){
 function rosterProof(w,names){
   const countNode=w.scope.find(n=>/^\d+ Drivers? Selected$/i.test(label(n)));
   const count=countNode?label(countNode).match(/^\d+/)[0]:undefined;
-  const table=one(w.scope.filter(n=>type(n,'Table')&&includes(descended(w.scope,n),'Display Name')));
+  const tables=w.scope.filter(n=>type(n,'Table')&&includes(descended(w.scope,n),'Display Name'));
+  const table=one(tables);
   // The roster summary and the table both have to agree before registration.
-  if(!table)return {names:[],verified:names.length===0&&!count};
+  if(!table)return {names:[],verified:names.length===0&&!count,empty:!tables.length&&(!count||count==='0')};
   const rows=descended(w.scope,table);
   const present=names.filter(name=>rows.some(n=>(type(n,'Text')||type(n,'DataItem'))&&equals(n,name)));
-  if(count!==undefined)return {names:present,verified:Number(count)===names.length&&present.length===names.length,anchor:table,countNode};
   const cells=rows.filter(n=>type(n,'DataItem')&&label(n)&&!equals(n,'Display Name'));
-  return {names:present,verified:cells.length===names.length&&names.every(name=>includes(cells,name)),anchor:table};
+  const empty=!cells.length&&(!count||count==='0');
+  if(count!==undefined)return {names:present,verified:Number(count)===names.length&&present.length===names.length,anchor:table,countNode,empty};
+  return {names:present,verified:cells.length===names.length&&names.every(name=>includes(cells,name)),anchor:table,empty};
 }
 
 function rosterAnchors(scope,roster,names){
@@ -381,8 +383,16 @@ export function receipt(raw,job,phase,now=Date.now()){
     if(phase==='team'){
       if(registered)return true;
       if(!context.formRoot||!raw.teamTarget?.verified)return false;
-      return !!row?.withdraw&&matchesRegisteredCar(row,job.car)&&
-        equals(selectedCar(context),job.car)&&!!selectedTeam(form,job.teamName)&&rosterProof(form,job.driverNames).verified;
+      if(!row?.withdraw||!matchesRegisteredCar(row,job.car)||!equals(selectedCar(context),job.car))return false;
+      const field=teamField(form),choice=clean(field?.value);
+      if(choice&&norm(choice)!==norm(job.teamName))return false;
+      const team=selectedTeam(form,job.teamName),roster=rosterProof(form,job.driverNames);
+      if(team&&roster.verified)return true;
+      // After Register succeeds the bound form can reset its selection fields.
+      const fieldBox=field&&form.scope.find(n=>n.index===field.parent);
+      const resetTeam=fieldBox&&!choice&&!descended(form.scope,fieldBox).some(n=>type(n,'Text')&&label(n)&&!equals(n,'Select a Team to Register'));
+      return !!(job.teamReceipts?.team?.acknowledgedAt&&job.teamSteps?.verify==='confirmed'&&job.teamSteps?.roster==='confirmed'&&
+        (team||resetTeam)&&(roster.verified||roster.empty));
     }
     return !!registered?.joined||!!(context.formRoot&&matchesRegisteredCar(row,job.car)&&job.ownDriverName&&
       includes(row.scope,job.ownDriverName)&&['Registered as Driver','You are registered as a driver'].some(name=>includes(row.scope,name)));

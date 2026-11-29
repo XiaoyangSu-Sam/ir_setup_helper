@@ -13,7 +13,20 @@
     for(const j of currentHistory.jobs){
       const card=document.createElement('details'),title=row('summary',stamp(j.startUtc)+' · '+(j.series||'Mazda')+' · '+(statuses[j.status]||j.status));card.append(title,row('p',j.track||''),row('p',j.note));
       const detail=row('div','展开后读取处理时间线。');card.append(detail);let loaded=false;
-      card.addEventListener('toggle',async()=>{if(!card.open||loaded)return;try{const r=await api('/api/history/detail?id='+encodeURIComponent(j.id));detail.replaceChildren();detail.append(row('p','任务编号：'+j.id+' · '+(j.mode==='live'?'真实报名':'仅检查')));for(const event of r.events)detail.append(row('p',stamp(event.at)+' · '+(statuses[event.status]||event.status)+' · '+event.note));if(!r.job.teamProgress)detail.append(row('p',r.evidence?'有提交/确认记录；以任务最终核实状态为准。':'没有记录到完整的提交凭据。'));const exportButton=row('button','导出这条记录（含赛事资料）');exportButton.onclick=()=>download('registration-'+j.id+'.json',r);detail.append(exportButton);loaded=true;}catch(e){detail.textContent=e.message;}});
+      card.addEventListener('toggle',async()=>{
+        if(!card.open||loaded)return;
+        try{
+          const r=await api('/api/history/detail?id='+encodeURIComponent(j.id));
+          detail.replaceChildren(row('p','任务编号：'+j.id+' · '+(j.mode==='live'?'真实报名':'仅检查')));
+          if(r.job.teamProgress)window.renderTeamReceiptSummary?.(detail,r.job);
+          else detail.append(row('p',r.evidence?'有提交/确认记录；以任务最终核实状态为准。':'没有记录到完整的提交凭据。'));
+          for(const event of r.events)detail.append(row('p',stamp(event.at)+' · '+(statuses[event.status]||event.status)+' · '+event.note));
+          const exportButton=row('button','导出这条记录（含赛事资料）');
+          exportButton.onclick=()=>download('registration-'+j.id+'.json',r);
+          detail.append(exportButton);
+          loaded=true;
+        }catch(e){detail.textContent=e.message;}
+      });
       box.append(card);
     }
   }

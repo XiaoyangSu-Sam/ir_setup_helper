@@ -13,6 +13,19 @@ export class Scheduler{
   get paused(){return this.store.isPaused();}
   pause(){this.store.setPaused(true);}
   resume(){if(this.running)throw Error('仍有操作正在结束，请稍后恢复');this.store.setPaused(false);}
+  async checkTeamReceipt(id){
+    if(this.running)throw Error('助手正在读取或处理 iRacing，请稍后再核对回执。');
+    this.store.closeUnverified(this.now());
+    const job=this.store.get(id);
+    if(job?.kind!=='team_appointment'||!['uncertain','closed_unverified'].includes(job.status))
+      throw Error('这条预约目前没有等待核对的整队或本人回执。');
+    if(job.status==='closed_unverified')return job;
+    this.running=true;
+    try{
+      await runTeamAppointment(this.store,this.teamAdapter,job,this.now);
+      return this.store.get(id);
+    }finally{this.running=false;}
+  }
   async withdrawTeam(id){
     if(this.running)throw Error('助手正在执行另一项报名操作，请稍后再试。');
     const job=this.store.get(id);
@@ -47,9 +60,11 @@ export class Scheduler{
       const requested=this.store.get(checkTeamId);
       if(requested?.kind==='team_appointment')this.immediateTeams.set(checkTeamId,requested.revision);
     }
-    if(this.running||this.paused)return;this.running=true;
+    if(this.running)return;this.running=true;
     try{
       const now=this.now();
+      this.store.closeUnverified(now);
+      if(this.paused)return;
       const individual=()=>this.store.active().filter(j=>j.kind!=='team_appointment');
       for(const job of individual()){
         if(['waiting','blocked'].includes(job.status)&&Date.parse(job.startUtc)-now<=180000)this.store.set(job.id,'expired','距开赛不足 3 分钟，本场未提交。最后记录：'+job.note);
@@ -60,7 +75,7 @@ export class Scheduler{
       for(const [id,revision] of this.immediateTeams)
         if(!team.some(j=>j.id===id&&j.revision===revision))this.immediateTeams.delete(id);
       const rules=this.store.rules().filter(r=>r.enabled);
-      // An uncertain registration blocks new submissions until explicitly resolved.
+      // Verify unsettled registrations only while their session is still open.
       const uncertain=[...jobs,...team].find(j=>j.status==='uncertain');
       if(uncertain){
         if(uncertain.kind==='team_appointment'){

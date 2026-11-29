@@ -462,6 +462,43 @@
       :'准备单已保存，可点「预约自动报名」。';
   }
 
+  function renderReceiptSummary(container,job,actions=false){
+    const box=element('div',undefined,'team-receipt');
+    box.append(element('strong','报名回执'));
+    const closed=job.status==='closed_unverified';
+    const canObserve=['uncertain','closed_unverified','reviewed'].includes(job.status);
+    for(const [phase,label] of Object.entries({team:'整队报名',driver:'本人 Register'})){
+      const receipt=job.teamReceipts?.[phase],observation=job.teamObservations?.[phase];
+      const progress=job.teamProgress[phase];
+      const exited=phase==='team'?job.status==='withdrawn':job.teamWithdrawal?.driverWithdrawn;
+      let text;
+      if(progress==='confirmed')text='iRacing 已确认'+(receipt?.confirmedAt?' · '+fmt(receipt.confirmedAt):'');
+      else if(progress==='not_requested')text='未选择';
+      else if(progress==='waiting')text=closed?'窗口已结束 · 助手未发起':'尚未提交';
+      else if(receipt?.acknowledgedAt)text='收到点击响应 · '+fmt(receipt.acknowledgedAt)+(closed?' · 当时未取得回执':' · 等待 iRacing 回执');
+      else text=closed?'窗口已结束 · 助手未取得回执':'提交结果待核实';
+      const line=element('p',label+' · '+(exited?'已退出 · 原报名回执 ': '')+text);
+      box.append(line);
+      if(observation)box.append(element('p','你报告在 iRacing 看到'+(phase==='team'?'整队已报名':'本人已登记')+' · '+fmt(observation.reportedAt),'hint'));
+      if(actions&&canObserve&&['unconfirmed','waiting'].includes(progress)){
+        const button=element('button',observation?'撤销'+label+'的观察记录':phase==='team'?'记录我看到整队已报名':'记录我看到本人已登记','ghost');
+        button.type='button';
+        button.onclick=()=>act(()=>api('/api/team-appointments/observation',{id:job.id,phase,observed:!observation}),observation?'已撤销观察记录。':'已保存你从 iRacing 看到的结果。助手回执状态保持原样。');
+        box.append(button);
+      }
+    }
+    if(job.verification?.phase)box.append(element('p','最近核对 · '+fmt(job.verification.checkedAt)+' · '+job.verification.message,'hint'));
+    if(closed)box.append(element('p','自动核对已结束，这条记录已离开执行队列。','hint'));
+    if(actions&&job.status==='uncertain'){
+      const check=element('button','重新读取 iRacing 回执','secondary');
+      check.type='button';
+      check.onclick=()=>act(()=>api('/api/team-appointments/check-receipt',{id:job.id}),'核对结束，请查看这条预约的回执。');
+      box.append(check);
+    }
+    container.append(box);
+  }
+  window.renderTeamReceiptSummary=renderReceiptSummary;
+
   let displayedAppointments='';
   window.renderTeamAppointments=jobs=>{
     refreshBookingActions();
@@ -479,9 +516,8 @@
       item.append(element('p',(job.registrationKind==='confirmed'?'官方报名开放 · ':'开始检查报名窗口 · ')+fmt(checkTime)+'（多伦多）','hint'));
       const progress={waiting:'待执行',unconfirmed:'结果待核实',confirmed:'已确认',not_requested:'未选择'};
       const withdrawal=job.teamWithdrawal;
-      const teamState=job.status==='withdrawn'?'已退出':progress[job.teamProgress.team];
       const driverState=withdrawal?.driverWithdrawn?'已退出':progress[job.teamProgress.driver];
-      item.append(element('p','整队报名 '+teamState+' · 本人加入 '+driverState));
+      renderReceiptSummary(item,job,true);
       const declared=job.teamProgress.team==='confirmed'&&job.teamSteps?.roster==='confirmed';
       const names=[...new Set([...(job.driverNames||[]),job.ownDriverName].filter(Boolean))];
       const roster=element('ul',undefined,'team-booking-roster hint');
@@ -544,9 +580,12 @@
       controls.append(control,reason);
       item.append(controls);
       if(canCancel||canResolve){
-        const cancel=element('button',canResolve?'我已核实，结束跟踪':'取消预约','ghost');
+        const cancel=element('button',canResolve?'停止自动核对':'取消预约','ghost');
         cancel.type='button';
-        cancel.onclick=()=>act(()=>api(canResolve?'/api/resolve':'/api/cancel',{id:job.id,confirmed:canResolve}),canResolve?'已结束跟踪。':'已取消剩余预约步骤。');
+        cancel.onclick=()=>{
+          if(canResolve&&!window.confirm('停止自动核对这场预约？如果选了自动登记本人，剩余步骤也会停止。'))return;
+          void act(()=>api(canResolve?'/api/resolve':'/api/cancel',{id:job.id,confirmed:canResolve}),canResolve?'已停止自动核对。':'已取消剩余预约步骤。');
+        };
         controls.append(cancel);
       }
       box.append(item);
