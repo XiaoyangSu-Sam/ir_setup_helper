@@ -1,11 +1,12 @@
 <style>
   :host {
-    color: var(--st-text-color, #e9f0f1);
-    font-family: var(--st-font, system-ui);
+    color: var(--st-text-color, #e9f0ee);
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    color-scheme: dark;
   }
   .player, .marker-form { display: grid; gap: .6rem; }
   .player { margin-bottom: 1rem; }
-  .player video { width: 100%; max-height: 22rem; background: #0c1419; }
+  .player video { width: 100%; max-height: 22rem; background: #0a1112; }
   .player [hidden] { display: none !important; }
   .player label, .marker-form label { display: grid; gap: .3rem; }
   .marker-row {
@@ -20,21 +21,28 @@
     box-sizing: border-box;
     min-height: 2.4rem;
     padding: .35rem .65rem;
-    color: var(--st-text-color, #e9f0f1);
+    color: var(--st-text-color, #e9f0ee);
     font: inherit;
-    border: 1px solid var(--st-border-color, #3b505a);
-    border-radius: .42rem;
-    background: var(--st-secondary-background-color, #15222b);
+    border: 1px solid #455252;
+    border-radius: 4px;
+    background: #1a2726;
   }
   input:not([type="file"]) { width: 100%; }
   button:not(:disabled) { cursor: pointer; }
-  button:not(:disabled):hover { border-color: var(--st-primary-color, #a9e86c); }
+  button:not(:disabled):hover { border-color: var(--st-primary-color, #71e3d9); }
   input:focus-visible, button:focus-visible, video:focus-visible {
-    outline: 2px solid var(--st-primary-color, #a9e86c);
+    outline: 2px solid var(--st-primary-color, #71e3d9);
     outline-offset: 2px;
   }
   button:disabled { opacity: .52; }
-  .marker-form button[type="submit"] { justify-self: start; margin-top: .3rem; }
+  .marker-form button[type="submit"] {
+    justify-self: start;
+    margin-top: .3rem;
+    color: #0a1112;
+    background: #71e3d9;
+    border-color: #71e3d9;
+    font-weight: 600;
+  }
   .player output { font-variant-numeric: tabular-nums; }
   @media (max-width: 550px) {
     .marker-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

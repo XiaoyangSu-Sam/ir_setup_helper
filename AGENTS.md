@@ -17,6 +17,7 @@
 ## 调教工作台设计基准（2026-11-29）
 
 - 「进入耐力调教」默认打开「赛前工作台」，先提供遥测及参考圈导入，再选择基准和推荐依据。「车辆工作台」包含车型线稿、四轮设定、驾驶特性和 iRacing 对照，两种视图读取同一车型草稿。侧栏保留赛事报名。
+- 车辆工作台是视觉基准。Streamlit 使用 `.streamlit/config.toml`、`endurance/ui_assets/workbench.css` 和 `endurance/ui_theme.py`。报名控制台的独立样式在 `registration/web/style.css`。更新颜色时同时核对图表、周历和成功／待核实等状态的对比度。
 - `steps.js` 是工作台唯一的档位表。弹窗、iRacing 对照、试车建议和驾驶特性都从中取档位。新增数字时核实车型、字段、单位、相邻顺序、版本和适用条件。限制缺证据的编辑。历史遥测的 `dcBrakeBias` 等车内读数只用于参考分析。
 - `工作台资源/dashboard.js` 负责视图、编辑弹窗、赛道示例及 TXT 清单；`porsche.js` 和 `ferrari.js` 分别管理车型字段和驾驶特性。992 依据当前 Garage 截图和 NOTES；296 依据 `tests/fixtures/ferrari296_real_export.htm` 和车型手册。296 的 DAMPERS 数值待同版本截图或导出补齐。
 - 车辆线稿按车型单独保留。材质和自然比例参考 `车辆线稿/911-GT3-R-992.webp`；新增车型时用该车的实车或模型图，缺少合适参考就向用户索取。帮助文字靠近对应字段，开发说明放在项目文档。

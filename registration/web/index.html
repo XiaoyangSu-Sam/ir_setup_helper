@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>赛前助手 · iRacing</title><link rel="stylesheet" href="/style.css"></head><body>
 <main>
-<header><div class="brand"><span class="mark">▰</span><span>赛前助手<small>iRacing · 个人电脑</small></span></div><span id="connection" class="pill">正在连接</span></header>
+<header><div class="brand"><span class="mark" aria-hidden="true"></span><span>赛前助手<small>iRacing · 个人电脑</small></span></div><span id="connection" class="pill">正在连接</span></header>
 <section id="login" hidden class="panel"><h2>连接你的电脑</h2><p>输入电脑端提供的访问密钥。手机需与电脑连接到同一个 Tailscale 网络。</p><form id="login-form"><label>访问密钥<input id="access-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button id="login-submit">连接</button></form></section>
 <div id="message" class="message" role="status" hidden></div>
 <div id="console" hidden>
@@ -12,7 +12,7 @@
 <div class="section-top"><strong>1 · 在周历选场次</strong><button type="button" id="weekend-scan" class="ghost">扫描这一周</button></div>
 <p id="scan-feedback" class="notice" role="status" aria-live="polite">第一次使用时，先点「扫描这一周」读取官方场次。</p><label>选择比赛周<input type="date" name="weekend" required></label><div class="week-nav"><button type="button" id="weekend-prev" class="ghost">上一周</button><button type="button" id="weekend-today" class="ghost">本周</button><button type="button" id="weekend-next" class="ghost">下一周</button></div><label>搜索赛事或赛道<input id="endurance-search" type="search" placeholder="例如 斯帕、纽博格林、IMSA"></label>
 <section id="week-calendar" class="week-calendar" aria-labelledby="calendar-heading" hidden>
-  <div class="calendar-title"><div><h3 id="calendar-heading">耐力赛周历</h3><p id="calendar-date"></p></div><label class="calendar-scope"><input id="calendar-selected-only" type="checkbox"> 仅看所选赛事</label></div>
+  <div class="calendar-title"><div><h2 id="calendar-heading">耐力赛周历</h2><p id="calendar-date"></p></div><label class="calendar-scope"><input id="calendar-selected-only" type="checkbox"> 仅看所选赛事</label></div>
   <div class="calendar-eligibility"><label class="calendar-scope"><input id="calendar-eligible-only" type="checkbox" disabled> 只看我能报名的比赛</label><button type="button" id="calendar-read-eligibility" class="ghost">读取我的参赛资格</button><p id="calendar-eligibility-status" class="hint" role="status"></p></div>
   <div id="calendar-days" class="calendar-days" aria-label="按开赛日筛选"></div>
   <div class="calendar-agenda-heading"><strong id="calendar-agenda-title">整周场次</strong><button id="calendar-all-days" type="button" class="ghost" hidden>显示整周</button></div>

@@ -30,23 +30,11 @@ from endurance.ui_reference import render_full_lap, render_timing_demo
 from endurance.ui_adjustment import render_automatic_checks
 from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import open_registration, show_registration, show_updates
+from endurance.ui_theme import CURRENT, REFERENCE, WARNING, app_css, show_chart
 from endurance.ui_video_reference import choose_video_reference, render_video_comparison
 
 st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide")
-st.markdown("""
-<style>
-.block-container {max-width:1440px;padding-top:2.0rem;padding-bottom:4rem;}
-h1,h2,h3 {letter-spacing:-.035em;}
-[data-testid="stMetric"] {background:#15222b;border:1px solid #283942;border-radius:12px;padding:16px;}
-[data-testid="stMetricLabel"] {color:#93a8b1;}
-[data-testid="stSidebar"] {border-right:1px solid #283942;}
-.eyebrow {font-size:12px;letter-spacing:.19em;color:#a9e86c;font-weight:700;margin-bottom:12px;}
-.hero {padding:24px 28px;border:1px solid #31434a;border-radius:16px;background:linear-gradient(110deg,#1c3037,#15222b);margin-bottom:24px;}
-.hero h1 {font-size:32px;margin:0 0 8px;}
-.hero p {color:#b7c7cd;margin:0;line-height:1.8;}
-.small-note {color:#91a6ae;font-size:13px;}
-</style>
-""", unsafe_allow_html=True)
+st.html(app_css())
 
 
 @st.cache_resource
@@ -68,16 +56,18 @@ def enter_workspace(page):
 
 
 if "workspace_page" not in st.session_state:
+    st.html('<div class="el-wordmark">ENDURANCE LAB</div>')
     st.title("iRacing 工具")
-    tuning, registration = st.columns(2)
-    with tuning:
-        st.button("进入耐力调教", key="enter-tuning", type="primary", width="stretch",
-                  on_click=enter_workspace, args=("赛前工作台",))
-        st.caption("导入参考圈和基准设置，检查数据后开始调教。")
-    with registration:
-        st.button("赛事报名", key="enter-registration", width="stretch",
-                  on_click=enter_workspace, args=("赛事报名",))
-        st.caption("查看耐力赛周历、车队预约与报名回执。")
+    with st.container(key="home-actions"):
+        tuning, registration = st.columns(2)
+        with tuning, st.container(border=True):
+            st.button("进入耐力调教", key="enter-tuning", type="primary", width="stretch",
+                      on_click=enter_workspace, args=("赛前工作台",))
+            st.caption("导入参考圈和基准设置，检查数据后开始调教。")
+        with registration, st.container(border=True):
+            st.button("赛事报名", key="enter-registration", width="stretch",
+                      on_click=enter_workspace, args=("赛事报名",))
+            st.caption("查看耐力赛周历、车队预约与报名回执。")
     st.stop()
 
 
@@ -137,7 +127,7 @@ def analysis_selection(label, options, *, key, format_func):
 
 
 with st.sidebar:
-    st.markdown('<div class="eyebrow">ENDURANCE LAB / PERSONAL</div>', unsafe_allow_html=True)
+    st.html('<div class="el-wordmark">ENDURANCE LAB</div>')
     st.title("耐力调教")
     st.caption("更愿意转向，也能稳定跑下去。")
     page = st.radio("工作区", ["赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "赛事报名"],
@@ -316,7 +306,7 @@ def chart_trace(result, video=None):
     if result["reference"] is not None:
         headings.append("相对参考耗时 · s")
     fig = make_subplots(rows=len(headings), cols=1, shared_xaxes=True, vertical_spacing=.045, subplot_titles=headings)
-    for label, trace, color in (("本圈", result["trace"], "#a9e86c"), ("参考", result["reference"], "#70b9ec")):
+    for label, trace, color in (("本圈", result["trace"], CURRENT), ("参考", result["reference"], REFERENCE)):
         if trace is None:
             continue
         for channel, row, title, dash in (("speed_kph", 1, "速度", None), ("throttle", 2, "油门", None),
@@ -326,14 +316,14 @@ def chart_trace(result, video=None):
                                         line=dict(color=color, dash=dash)), row=row, col=1)
     if result["reference"] is not None:
         fig.add_trace(go.Scatter(x=result["trace"]["distance_m"], y=result["trace"]["elapsed_s"] - result["reference"]["elapsed_s"],
-                                name="正值：本圈更慢", line=dict(color="#f5bc73")), row=4, col=1)
+                                name="正值：本圈更慢", line=dict(color=WARNING)), row=4, col=1)
     if video and video["aligned"]:
         points = [p for p in video["speeds"] if p["video"] is not None]
         if points:
             fig.add_trace(go.Scatter(x=[p["distance"] for p in points], y=[p["video"] for p in points],
-                                     mode="markers", name="视频画面读数", marker=dict(color="#70b9ec", symbol="diamond", size=9),
+                                     mode="markers", name="视频画面读数", marker=dict(color=REFERENCE, symbol="diamond", size=9),
                                      hovertemplate="%{x:.0f} m · %{y:.1f} km/h<extra>视频画面</extra>"), row=1, col=1)
-    fig.update_layout(height=730 if len(headings) == 4 else 590, template="plotly_dark", paper_bgcolor="#0c1419", plot_bgcolor="#15222b",
+    fig.update_layout(height=730 if len(headings) == 4 else 590,
                       margin=dict(l=20, r=20, t=40, b=20), legend=dict(orientation="h"))
     fig.update_xaxes(title_text="本布局距离 · m", row=len(headings), col=1)
     return fig
@@ -390,9 +380,9 @@ def show_corner_segment():
     chosen = st.selectbox("分析哪一圈／片段", lap_ids, index=lap_ids.index(default_lap), format_func=label_lap)
     user_lap = lap_frame(df, chosen)
     overview = go.Figure(go.Scatter(x=user_lap["distance_m"].to_list()[::6], y=user_lap["speed_kph"].to_list()[::6],
-                                   line_color="#a9e86c", name="速度"))
+                                   line_color=CURRENT, name="速度"))
     overview.update_layout(height=220, xaxis_title="本布局距离 · m", yaxis_title="km/h", margin=dict(l=15,r=15,t=10,b=10))
-    st.plotly_chart(overview, width="stretch")
+    show_chart(overview)
     selected = st.selectbox("弯道／连续弯分段", range(len(corners)), format_func=lambda i: corners[i]["name"])
     corner = corners[selected]
     source = st.radio("参考来源", ["本机遥测 .ibt", "教学视频"], horizontal=True)
@@ -430,7 +420,7 @@ def show_corner_segment():
         own = next(l for l in current["laps"] if l["lap_id"] == chosen)
         video = render_video_comparison(video_ref, meta, corner, result["trace"], own)
         result["facts"] = [f for f in result["facts"] if not f.startswith("未选择参考圈")]
-    st.plotly_chart(chart_trace(result, video), width="stretch")
+    show_chart(chart_trace(result, video))
     if result["phases"]:
         st.dataframe(result["phases"], hide_index=True, width="stretch")
     st.markdown("**观测事实**")
@@ -456,7 +446,7 @@ def show_corner_segment():
                 fig = go.Figure(go.Scatter(x=x, y=y, mode="markers", marker=dict(size=3,color=pts["distance_m"].to_numpy(),colorscale="Viridis",showscale=True),
                                           customdata=pts["distance_m"].to_numpy(), hovertemplate="距离 %{customdata:.0f} m<extra></extra>"))
                 fig.update_layout(height=520, yaxis=dict(scaleanchor="x"), xaxis_title="相对东西位置 · m", yaxis_title="相对南北位置 · m")
-                st.plotly_chart(fig, width="stretch")
+                show_chart(fig)
             else:
                 st.info("没有可用位置变化。")
 

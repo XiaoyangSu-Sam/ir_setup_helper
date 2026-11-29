@@ -44,6 +44,7 @@ try {
         '_internal/pyproject.toml'
         '_internal/config/setup_rules.json'
         '_internal/endurance/ui_assets/timing-wall.js'
+        '_internal/endurance/ui_assets/workbench.css'
         '_internal/endurance/ui_assets/video-reference.html'
         '_internal/endurance/ui_assets/video-reference.js'
         '_internal/endurance/ui_assets/garage/index.html'

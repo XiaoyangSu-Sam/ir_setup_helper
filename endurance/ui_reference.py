@@ -9,6 +9,7 @@ from polars.exceptions import PolarsError
 import streamlit as st
 from endurance.analysis import compatibility, distance_trace, lap_frame
 from endurance.ibt import is_simulated
+from endurance.ui_theme import CURRENT, REFERENCE, display_font, show_chart
 
 
 ASSETS = Path(__file__).resolve().with_name("ui_assets") / "garage"
@@ -50,11 +51,14 @@ def _plot_reference(frames, labels, length):
         for i, (trace, label) in enumerate(zip(traces, labels, strict=True)):
             fig.add_scatter(x=trace["distance_m"], y=trace[key] * scale, mode="lines",
                             name=label, legendgroup=label, showlegend=row == 1,
-                            line={"color": ("#a77bff", "#7fdcce")[i]}, row=row, col=1)
+                            line={"color": (CURRENT, REFERENCE)[i], "dash": "solid" if i == 0 else "dash"},
+                            row=row, col=1)
         fig.update_yaxes(title_text=title, row=row, col=1)
     fig.update_xaxes(title_text="沿圈距离（m）", row=len(channels), col=1)
-    fig.update_layout(height=140 * len(channels) + 75, hovermode="x unified", margin=dict(l=8, r=8, t=12, b=12))
-    st.plotly_chart(fig, width="stretch")
+    fig.update_layout(height=140 * len(channels) + 75, hovermode="x unified",
+                      legend=dict(orientation="h", x=0, y=1.02),
+                      margin=dict(l=8, r=8, t=40, b=20))
+    show_chart(fig)
 
 
 def render_full_lap(records, load_samples):
@@ -135,5 +139,5 @@ def render_timing_demo():
     css = (ASSETS / "dashboard.css").read_text(encoding="utf-8").split("\n", 1)[1]
     script = (ASSETS / "timing-demo.js").read_text(encoding="utf-8")
     st.caption("Sebring 国际布局 · 模拟圈时、速度与示意分段")
-    st.iframe(f"<style>{css}</style>{markup}<script>{script}</script>", height="content",
+    st.iframe(f"<style>{display_font()}\n{css}</style>{markup}<script>{script}</script>", height="content",
               alt="Sebring 对比示例，含赛道图、分段及弯中速度")

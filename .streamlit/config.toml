@@ -12,8 +12,20 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-primaryColor = "#A9E86C"
-backgroundColor = "#0C1419"
-secondaryBackgroundColor = "#15222B"
-textColor = "#E9F0F1"
+primaryColor = "#71E3D9"
+backgroundColor = "#0A1112"
+secondaryBackgroundColor = "#151F20"
+textColor = "#E9F0EE"
+linkColor = "#92DFD0"
+borderColor = "#324341"
+dataframeBorderColor = "#324341"
+dataframeHeaderBackgroundColor = "#1A2726"
+showWidgetBorder = true
+baseRadius = "4px"
+buttonRadius = "4px"
+baseFontSize = 15
 font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#111A1B"
+secondaryBackgroundColor = "#1A2726"

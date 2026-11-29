@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Forms;
@@ -23,6 +24,12 @@ public class UiSnapshot {
     public object teamTarget,driverTarget;
 }
 public class NativeBridge : Form {
+    static readonly Color Canvas = Color.FromArgb(10, 17, 18);
+    static readonly Color Panel = Color.FromArgb(19, 30, 31);
+    static readonly Color Raised = Color.FromArgb(26, 39, 38);
+    static readonly Color Rule = Color.FromArgb(69, 82, 82);
+    static readonly Color Ink = Color.FromArgb(233, 240, 238);
+    static readonly Color Accent = Color.FromArgb(113, 227, 217);
     Label status=new Label{Dock=DockStyle.Fill,Padding=new Padding(20),Text="原生连接已启动。仅执行控制台中明确安排的任务。"};
     string baseDir=AppDomain.CurrentDomain.BaseDirectory;
     string queueDir; volatile bool stopping=false; volatile string lockState="unobserved";
@@ -50,14 +57,19 @@ public class NativeBridge : Form {
     Label startupStatus=new Label{Dock=DockStyle.Top,Height=85,Padding=new Padding(12),Text="正在检查启动设置…"};
     public NativeBridge(EventWaitHandle consoleRequest,bool openConsole){
         Text="iRacing 报名助手 · 原生连接"; Width=730; Height=340; Controls.Add(status);
+        if (!SystemInformation.HighContrast) {
+            BackColor = Canvas;
+            ForeColor = Ink;
+            startupStatus.BackColor = Panel;
+        }
         queueDir=Path.Combine(baseDir,"data","bridge"); Directory.CreateDirectory(queueDir);
         Controls.Add(startupStatus);
         var startupOptions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=38,Padding=new Padding(10,4,0,0)};
         startupOptions.Controls.Add(autoIracing);startupOptions.Controls.Add(autoTailscale);Controls.Add(startupOptions);
         LoadStartupSettings();
         autoIracing.CheckedChanged+=(s,e)=>SaveStartupSettings();autoTailscale.CheckedChanged+=(s,e)=>SaveStartupSettings();
-        var panel=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=45};
-        var open=new Button{Text="打开控制台",Width=130};
+        var panel=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,Padding=new Padding(8,0,0,0)};
+        var open=ConsoleButton("打开控制台",130,true);
         Action openPage=()=>{
             if(stopping||!open.Enabled)return;
             open.Enabled=false;
@@ -74,10 +86,10 @@ public class NativeBridge : Form {
         };
         open.Click+=(s,e)=>openPage();
         panel.Controls.Add(open); Controls.Add(panel);
-        var choose=new Button{Text="选择 iRacing 客户端",Width=180};
+        var choose=ConsoleButton("选择 iRacing 客户端",180,false);
         choose.Click+=(s,e)=>{using(var dialog=new OpenFileDialog{Title="选择 iRacing 安装目录 ui 文件夹中的 iRacingUI.exe",Filter="iRacing 客户端|iRacingUI.exe",CheckFileExists=true}){if(dialog.ShowDialog()!=DialogResult.OK)return;if(!String.Equals(Path.GetFileName(dialog.FileName),"iRacingUI.exe",StringComparison.OrdinalIgnoreCase)){MessageBox.Show("请选择 iRacingUI.exe。");return;}Save(Path.Combine(baseDir,"data","iracing-settings.json"),new{path=dialog.FileName});status.Text="已保存客户端位置。请正常登录 iRacing，再到控制台检查连接。";}};
         panel.Controls.Add(choose);
-        var exit=new Button{Text="退出并停止任务",Width=150};
+        var exit=ConsoleButton("退出并停止任务",150,false);
         exit.Click+=(s,e)=>{explicitExit=true;Close();};panel.Controls.Add(exit);
         var menu=new ContextMenuStrip();
         menu.Items.Add("显示报名助手",null,(s,e)=>{Show();WindowState=FormWindowState.Normal;Activate();});
@@ -94,6 +106,16 @@ public class NativeBridge : Form {
             },null,Timeout.Infinite,false);
             if(openConsole)openPage();
         };
+    }
+    static Button ConsoleButton(string text,int width,bool primary) {
+        var button = new Button {Text=text, Width=width, Height=34};
+        if (SystemInformation.HighContrast) return button;
+        button.UseVisualStyleBackColor = false;
+        button.FlatStyle = FlatStyle.Flat;
+        button.BackColor = primary ? Accent : Raised;
+        button.ForeColor = primary ? Canvas : Ink;
+        button.FlatAppearance.BorderColor = primary ? Accent : Rule;
+        return button;
     }
     bool TryOpenConsole(){
         if(serverProcess==null||!serverReady.Wait(8000))return false;

@@ -7,6 +7,7 @@ from polars.exceptions import PolarsError
 
 from endurance.analysis import default_segments
 from endurance.timing_wall import build_wall, common_conditions
+from endurance.ui_theme import display_font
 
 
 ASSETS = Path(__file__).with_name("ui_assets")
@@ -17,7 +18,8 @@ def wall_html(model):
     payload = json.dumps(model, ensure_ascii=True, allow_nan=False).replace("<", r"\u003c")
     template = (ASSETS / "timing-wall.html").read_text(encoding="utf-8")
     script = (ASSETS / "timing-wall.js").read_text(encoding="utf-8")
-    return f'{template}<script id="timing-wall-data" type="application/json">{payload}</script><script>{script}</script>'
+    return (f'<style>{display_font()}</style>{template}'
+            f'<script id="timing-wall-data" type="application/json">{payload}</script><script>{script}</script>')
 
 
 def render_timing_wall(store, exp, before, after, records, load_samples):

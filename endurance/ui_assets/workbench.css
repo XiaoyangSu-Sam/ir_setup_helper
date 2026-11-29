@@ -1,0 +1,174 @@
+:root {
+  --el-canvas: #0a1112;
+  --el-panel: #131e1f;
+  --el-raised: #1a2726;
+  --el-rule: #324341;
+  --el-control-rule: #455252;
+  --el-ink: #e9f0ee;
+  --el-muted: #a8b8b7;
+  --el-accent: #71e3d9;
+  --el-body-font: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --el-display-font: SwRaj, Bahnschrift, var(--el-body-font);
+  --el-grid: repeating-linear-gradient(0deg, transparent 0 3px, #69767216 3px 4px),
+    repeating-linear-gradient(96deg, transparent 0 6px, #b9e1d806 6px 7px);
+}
+
+.stApp, .stApp :is(p, label, input, textarea, button, a, summary) {
+  font-family: var(--el-body-font);
+}
+
+[data-testid="stMainBlockContainer"] {
+  max-width: 1340px;
+  padding-top: 4.25rem;
+  padding-bottom: 4rem;
+}
+
+[data-testid="stHeader"] {
+  background: var(--el-canvas);
+}
+
+.stMain h1 {
+  margin-bottom: 8px;
+  padding: 17px clamp(16px, 3vw, 32px) 18px;
+  border-block: 1px solid var(--el-rule);
+  background: var(--el-grid), radial-gradient(ellipse at 18% 100%, #18272a 0, transparent 72%), var(--el-panel);
+  color: var(--el-ink);
+  font: 600 clamp(1.65rem, 3vw, 2.6rem)/1.2 var(--el-display-font);
+}
+
+.stApp :is(h2, h3) {
+  font-family: var(--el-display-font);
+  font-weight: 600;
+}
+
+[data-testid="stSidebar"] {
+  border-right: 1px solid var(--el-rule);
+}
+
+[data-testid="stSidebar"] h1 {
+  padding: 0;
+  font: 600 1.65rem/1.18 var(--el-display-font);
+}
+
+.el-wordmark {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--el-accent);
+  font: 600 1.03rem/1.1 var(--el-display-font);
+  letter-spacing: .14em;
+}
+
+.el-wordmark::before {
+  content: "";
+  display: block;
+  width: 23px;
+  height: 15px;
+  transform: skew(-16deg);
+  background: repeating-linear-gradient(90deg, var(--el-accent) 0 4px, transparent 4px 8px);
+}
+
+.st-key-workspace_page [role="radiogroup"] {
+  gap: 3px;
+}
+
+.st-key-workspace_page label {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border-inline-start: 2px solid transparent;
+  color: var(--el-muted);
+}
+
+.st-key-workspace_page label:hover {
+  background: var(--el-panel);
+}
+
+.st-key-workspace_page label:has(input:checked) {
+  border-inline-start-color: var(--el-accent);
+  background: var(--el-raised);
+  color: var(--el-ink);
+}
+
+.stApp :is([data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"]) {
+  background: var(--el-panel);
+  border: 1px solid var(--el-rule);
+  border-radius: 4px;
+}
+
+[data-testid="stMetric"] {
+  padding: 12px 15px;
+}
+
+[data-testid="stMetricLabel"] {
+  color: var(--el-muted);
+}
+
+[data-testid="stMetricValue"] {
+  font: 600 2rem/1.1 var(--el-display-font);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-testid="stExpander"] summary:hover {
+  color: var(--el-accent);
+  background: var(--el-raised);
+}
+
+[data-testid="stFileUploaderDropzone"] {
+  border: 1px dashed var(--el-control-rule);
+  background: var(--el-canvas);
+}
+
+.stApp :is([data-testid^="stBaseButton-secondary"], [data-testid^="stBaseButton-minimal"]) {
+  border-color: var(--el-control-rule);
+}
+
+.stApp :is([data-testid^="stBaseButton-secondary"], [data-testid^="stBaseButton-minimal"]):not(:disabled):hover {
+  color: var(--el-accent);
+  border-color: var(--el-accent);
+  background: var(--el-raised);
+}
+
+.stApp [data-testid="stBaseButton-primary"]:not(:disabled) {
+  color: var(--el-canvas);
+  background: var(--el-accent);
+  border-color: var(--el-accent);
+}
+
+.stApp [data-testid="stBaseButton-primary"]:not(:disabled):hover {
+  background: #9aeee5;
+  border-color: #9aeee5;
+}
+
+.stApp :is(a, button, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--el-accent);
+  outline-offset: 2px;
+}
+
+.stApp :is([data-testid="stAlert"], [data-testid="stTable"], [data-testid="stPlotlyChart"]) {
+  border-radius: 4px;
+}
+
+[data-testid="stTable"], [data-testid="stPlotlyChart"] {
+  border: 1px solid var(--el-rule);
+}
+
+[data-testid="stTable"] th {
+  background: var(--el-raised);
+}
+
+[data-testid="stTable"] td {
+  background: var(--el-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-key-home-actions [data-testid="stVerticalBlockBorderWrapper"] {
+  background: var(--el-panel);
+}
+
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] {
+    padding-top: 3.8rem;
+    padding-inline: 1rem;
+  }
+}
