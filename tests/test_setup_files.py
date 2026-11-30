@@ -32,6 +32,17 @@ def test_export_preserves_front_rear_units_and_missing_version():
     assert '9999' not in str(m)
 
 
+def test_porsche_export_keeps_wheel_and_damper_sections_without_cross_car_import():
+    porsche = HTML.replace(b"Ferrari 296 GT3", b"porsche992rgt3").replace(
+        b"</body>", b"<h2>REAR DAMPERS:</h2>Low Speed Rebound damping: 12 clicks<br></body>"
+    )
+    parsed = parse_export(porsche, "garage.htm", "porsche992rgt3", *TRACK)
+    assert parsed["source_document"].endswith("Porsche-911-GT3-R-992_V2.pdf")
+    assert {"section": "RearDampers", "label": "Low Speed Rebound damping", "value": "12 clicks"} in parsed["raw_fields"]
+    with pytest.raises(ValueError, match="车型"):
+        parse_export(porsche, "garage.htm", CAR, *TRACK)
+
+
 def test_reject_binary_wrong_car_layout_conflicts_and_large_export():
     for payload, name in [(b'\x03\x00\x00', 'baseline.sto'), (b'x' * 2_000_001, 'a.htm'),
                           (HTML.replace(b'296', b'488'), 'a.htm'),

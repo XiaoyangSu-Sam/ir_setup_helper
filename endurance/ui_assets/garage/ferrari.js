@@ -340,13 +340,13 @@ function mountFerrari(root,onUpdate){
  const common={'Tire type':'type','Brake pads':'pads','Throttle shape setting':'throttle','Fuel level':'fuel','Brake pressure bias':'bias','Rear Wing Angle':'wing','Front RH at speed':'frh','Rear RH at speed':'aeroRearHeight','ABS setting':'abs','TC setting':'tc'};
  const wheelNames={'LEFT FRONT':'lf','RIGHT FRONT':'rf','LEFT REAR':'lr','RIGHT REAR':'rr'},wheelIds={'Starting pressure':'p','Ride height':'h','Bump rubber gap':'gap','Spring rate':'sp','Camber':'cam'};
  const hints={wing:'尾翼角度增加时，通常中高速弯更偏推头，直道尾速降低。',bias:'数值调高，前轮承担的制动比例增加。',lfp:'调整左前轮起步时的充气压力。'};
- const groups=[],map=new Map(),draft=new Map();let tab=0,section=0;
+ const groups=[],map=new Map(),draft=new Map();let tab=0,section=0,imported=null;
  for(const [group,rows] of ferrariExport){
   if(group==='FRONT, BRAKES, LIGHTS')section=1;
   const entries=rows.map(([label,base],i)=>{
    const id=common[label]||(wheelNames[group]&&wheelIds[label]?wheelNames[group]+wheelIds[label]:group+'-'+section+'-'+i);
    const knownReadOnly=/^Last |^Tread remaining|^%|^Corner weight|^Cross weight|^Center front splitter/.test(label);
-   const f={id,tab:section,group,label,base,zh:labels[label]||(label.startsWith('Last temps')?'上次胎温':''),hint:hints[id]||'',reading:knownReadOnly};
+   const f={id,tab:section,group,label,base,sample:base,zh:labels[label]||(label.startsWith('Last temps')?'上次胎温':''),hint:hints[id]||'',reading:knownReadOnly};
    if(!map.has(id))map.set(id,f);return f;
   });groups.push({group,tab:section,entries});
  }
@@ -354,7 +354,7 @@ function mountFerrari(root,onUpdate){
  const dry=()=>garageSteps.value('ferrari','type',map.get('type').base,offset('type'))==='Dry';
  const meta=id=>{
   const f=map.get(id);if(!f)return null;
-  const steps=garageSteps.status('ferrari',id,f.base,offset(id),{dry:dry()});
+  const steps=garageSteps.status('ferrari',id,f.base,offset(id),{dry:dry(),locked:imported&&!imported.matched});
   return {...f,value:steps.current,steps,dirty:draft.has(id)};
  };
  root.innerHTML='<details class="all-fields"><summary>全部 Garage 参数</summary><nav class="f-tabs"></nav><div class="f-groups"></div></details><section class="f-traits"><h2>驾驶特性</h2><div class="f-bars"></div><button type="button" data-reset>撤销试调</button></section>';
@@ -378,7 +378,7 @@ function mountFerrari(root,onUpdate){
   const bars=root.querySelector('.f-bars');
   bars.innerHTML='<p>干胎试调采用已经核对的档位，草稿待游戏车检。</p>';
   for(const [id,name] of [['abs','防抱死强度'],['tc','出弯牵引力控制']]){
-   const {base,steps}=meta(id),[lo,hi]=garageSteps.bounds('ferrari',id,base,dry());
+   const {base,steps}=meta(id),[lo,hi]=imported&&!imported.matched?[0,0]:garageSteps.bounds('ferrari',id,base,dry());
    const row=document.createElement('label');
    row.className='f-axis';
    row.innerHTML='<strong>'+name+'</strong><input type="range" step="1" aria-label="'+name+'"><span></span>';
@@ -433,5 +433,11 @@ function mountFerrari(root,onUpdate){
   if(el){el.scrollIntoView({block:'center'});el.querySelector('button:enabled')?.focus({preventScroll:true})}
  }
  root.querySelector('[data-reset]').onclick=()=>{draft.clear();render()};render();
- return {meta,step,locate,all,fields:()=>[...map.keys()].map(meta),scope:()=>'Endurance',theme:view=>{all.open=view==='game'}};
+ function loadBaseline(source){
+  if((source?.key??null)===(imported?.key??null))return;
+  imported=source;draft.clear();
+  for(const f of map.values())f.base=source?garageSteps.baselineValue(source,f):f.sample;
+  render();
+ }
+ return {meta,step,locate,all,loadBaseline,fields:()=>[...map.keys()].map(meta),scope:()=>'Endurance',theme:view=>{all.open=view==='game'}};
 }

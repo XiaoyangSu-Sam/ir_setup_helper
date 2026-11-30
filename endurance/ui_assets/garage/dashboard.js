@@ -14,23 +14,13 @@ const setups={
    height:[70.1,70.2,70.1,70.1],weight:[3426,3427,3935,3933],spring:[230,230,210,210],gap:[15,15,40,40],camber:['−4.0','−4.0','−3.3','−3.3']}
 };
 let wheelMode='chassis';
-function renderSetup(){
- const s=setups[state.car];
- const readouts=[
-  ['油量',s.fuel,'L'],['前轴重量占比',s.frontWeight,'%'],['交叉配重',s.cross,'%'],
-  ['ABS / 牵引力控制',s.abs+' / '+s.tc,''],['气动计算车高 · 前 / 后',s.atSpeed.join(' / '),'mm']
- ];
- q('#sw-register').innerHTML=readouts.map(([label,value,unit])=>
-  '<div><span class="read-label">'+label+'</span><b>'+value+' <small>'+unit+'</small></b></div>').join('');
- renderWheels();
-}
 function renderWheels(){
  const s=setups[state.car];
  const chassis=[['静态车高','mm',s.height],['车轮载荷','N',s.weight],['弹簧刚度','N/mm',s.spring],['缓冲胶间隙','mm',s.gap],['外倾角','°',s.camber]];
  const allWheels=value=>Array(4).fill(value);
  const tires=[['冷胎压','kPa',allWheels(cars[state.car].pressure)],['上次热胎压','kPa',allWheels(s.hot)],['上次胎温 · 外侧','°C',allWheels(s.temp)],['上次胎温 · 中间','°C',allWheels(s.temp)],['上次胎温 · 内侧','°C',allWheels(s.temp)],['胎面剩余 · 内中外相同','%',allWheels(s.tread)]];
  q('#sw-wheelrows').innerHTML=(wheelMode==='chassis'?chassis:tires).map(([label,unit,values])=>
-  '<tr><th scope="row">'+label+' <small>'+unit+'</small></th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  '<tr><th scope="row">'+label+' <small>'+unit+'</small></th>'+values.map(v=>'<td>'+(activeBaseline()?'—':v)+'</td>').join('')+'</tr>').join('');
  root.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===wheelMode)));
 }
 q('.wheel-switch').addEventListener('click',event=>{
@@ -38,13 +28,14 @@ q('.wheel-switch').addEventListener('click',event=>{
  if(button){wheelMode=button.dataset.mode;paintDashboard()}
 });
 
-const files=new Map();
-function metric(code,zh,value,unit){return '<div class="metric"><label>'+code+'</label><div class="zh">'+zh+'</div><div class="num">'+value+' <small>'+unit+'</small></div></div>'}
-function contextKey(){return state.car+'/'+state.track}
+const trackName=()=>q('#sw-track').selectedOptions[0]?.textContent || '通用';
+const sampleName=()=>cars[state.car].origin;
+const baseline=()=>window.workbenchContext?.baseline;
+const activeBaseline=()=>{const item=baseline();return item?.workbench_car===state.car&&item.context===state.track?item:null};
+window.workbenchBaselineName=()=>activeBaseline()?.name||sampleName();
 function documents(){
- const c=cars[state.car];q('#sw-filectx').textContent=c.name+' · '+(state.track==='general'?'General':'Sebring');
- q('#sw-manual').href=c.manual;const names=files.get(contextKey())||[];
- q('#sw-filelist').textContent=names.length?names.join('　/　'):'已收录官方车型手册';q('#sw-upload').value='';
+ const c=cars[state.car];q('#sw-filectx').textContent=c.name+' · '+trackName();
+ q('#sw-manual').href=c.manual;
 }
 function renderGuides(){
  const car=state.car,changes=garageSteps.changes(car),tech=garageSteps.tech(car),esc=garageSteps.esc;
@@ -55,36 +46,29 @@ function renderGuides(){
  ).join('');
  q('#garage-tech').hidden=!tech.length;
  q('#garage-tech-content').innerHTML=tech.map(item=>'<section><strong>'+esc(item.title)+'</strong>'+garageSteps.source(item)+'</section>').join('');
+ const imported=activeBaseline(), original=q('#garage-file-fields');
+ original.hidden=!imported;
+ original.querySelector('dl').innerHTML=!imported?'':(imported.rows.length?
+  imported.rows.map(({section,label,value})=>'<dt>'+esc([section,label].filter(Boolean).join(' › '))+'</dt><dd>'+esc(value)+'</dd>'):
+  Object.entries(imported.settings).map(([path,value])=>'<dt>'+esc(path)+'</dt><dd>'+esc(value)+'</dd>')
+ ).join('');
 }
 function summary(){
  const c=cars[state.car];q('#sw-make').textContent=c.make;q('#sw-title').innerHTML=c.model;
- q('#sw-left').innerHTML=metric('COLD PRESSURE','冷胎压 · 四轮',c.pressure,'kPa')+metric('BRAKE BIAS','前轮刹车比例',c.bias,'%');
- q('#sw-right').innerHTML=metric('REAR WING','尾翼角度',c.wing,'°')+metric('FRONT DOWNFORCE','前轴下压力占比',c.front,'%');
  q('#sw-portrait').src=state.car==='porsche'?'911-GT3-R-992.webp':'296-GT3.webp';
  q('#sw-portrait').alt=c.name+' 前侧视透明线稿';
- renderSetup();
- q('#sw-origin').textContent=c.origin;q('#sw-context').textContent=state.track==='general'?'GENERAL · 通用':'SEBRING · INTERNATIONAL';
+ q('#sw-context').textContent=trackName();
  q('#sw-season').textContent=garageSteps.notice(state.car);
  activateCar();documents();renderGuides();
 }
 q('#sw-car').addEventListener('change',e=>{state.car=e.target.value;summary()});
 q('#sw-track').addEventListener('change',e=>{state.track=e.target.value;summary()});
 q('#sw-docs').addEventListener('click',e=>{const panel=q('#sw-files');panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden))});
-q('#sw-upload').addEventListener('change',e=>{const f=e.target.files[0];if(f){const key=contextKey(),items=files.get(key)||[];if(!items.includes(f.name))items.push(f.name);files.set(key,items);documents()}});
 
-const recentField=new Map();
 const editors=new Map(), wheelCodes=['lf','rf','lr','rr'];
 let view='car',activeId='';
 const tabsEN=['TIRES/AERO','CHASSIS','DAMPERS','NOTES'];
 const current=()=>editors.get(state.car);
-const docLinks=q('#sw-links');
-docLinks.addEventListener('submit',e=>{
- e.preventDefault();const box=docLinks.querySelector('input');let u;
- try{u=new URL(box.value)}catch{return}
- if(u.protocol!=='https:'||!(u.hostname==='iracing.com'||u.hostname.endsWith('.iracing.com'))){box.setCustomValidity('请输入 iRacing 官方 HTTPS 链接');box.reportValidity();return}
- const key=contextKey(),values=files.get(key)||[];if(!values.includes(u.href))values.push(u.href);files.set(key,values);box.value='';documents()
-});
-docLinks.querySelector('input').oninput=e=>e.target.setCustomValidity('');
 function activateCar(){
  const p=q('#p992'),f=q('#f296');
  p.hidden=state.car!=='porsche';f.hidden=state.car!=='ferrari';
@@ -92,7 +76,8 @@ function activateCar(){
   const car=state.car,update=()=>{if(state.car===car&&editors.has(car))paintDashboard()};
   editors.set(car,car==='porsche'?mountPorsche(update):mountFerrari(f,update));
  }
- current().trackContext?.(state.track);showView(view);
+ current().loadBaseline(activeBaseline());
+ current().trackContext?.(state.track==='general'?'':trackName());showView(view);
 }
 function showView(next){
  view=next;root.dataset.view=view;
@@ -105,35 +90,46 @@ function compact(m,unit){
  if(unit==='pressure'&&m.value.includes('kPa'))v=m.value.replace('kPa','').trim();
  return v;
 }
-function editButton(id,label,value){
- const b=document.createElement('button');b.type='button';b.dataset.openField=id;b.className='value-edit';b.textContent=value;b.setAttribute('aria-label',label+'，'+value+'，调整');return b;
-}
+let wheelChannel='p';
+const channels={p:['冷胎压','kPa'],h:['静态车高','mm'],cam:['外倾角','°']};
 function paintDashboard(){
  const api=current();if(!api)return;
  const m=id=>api.meta(id),c=cars[state.car],s=setups[state.car];
  renderWheels();
- const all=wheelCodes.map(k=>compact(m(k+'p'),'pressure'));
- const pressure=all.every(v=>v===all[0])?all[0]:'分轮';
- q('#sw-left').innerHTML=metric('COLD PRESSURE',pressure==='分轮'?'冷胎压 · 见四轮':'冷胎压 · 四轮',pressure,pressure==='分轮'?'':'kPa')+metric('BRAKE BIAS','前轮刹车比例',compact(m('bias')),'%');
- const aeroChanged=['wing','frh','aeroRearHeight'].some(k=>m(k)?.dirty);
- q('#sw-right').innerHTML=metric('REAR WING','尾翼角度',compact(m('wing')),'°')+metric('FRONT DOWNFORCE','前轴下压力占比',aeroChanged?'待计算':c.front,aeroChanged?'':'%');
- function makeAction(el,id){const b=editButton(id,m(id).zh,el.textContent.trim());b.innerHTML=el.innerHTML;el.replaceChildren(b)}
- makeAction(q('#sw-left .metric:first-child .num'),'lfp');makeAction(q('#sw-left .metric:last-child .num'),'bias');makeAction(q('#sw-right .num'),'wing');
- const registers=q('#sw-register').children;
- registers[0].querySelector('b').textContent=compact(m('fuel'))+' L';makeAction(registers[0].querySelector('b'),'fuel');
- registers[3].querySelector('b').replaceChildren(editButton('abs','ABS',compact(m('abs'))),' / ',editButton('tc','牵引力控制',compact(m('tc'))));
- registers[4].querySelector('b').replaceChildren(editButton('frh','行驶中前车高',compact(m('frh'))),' / ',editButton('aeroRearHeight','行驶中后车高',compact(m('aeroRearHeight'))),' mm');
+
+ const file=activeBaseline();
+ const changedAero=['wing','frh','aeroRearHeight'].some(k=>m(k)?.dirty);
+ q('#sw-left').innerHTML='<h2 class="cluster-title">'+channels[wheelChannel][0]+' <small>'+channels[wheelChannel][1]+'</small></h2><div class="pressure-list">'+wheelCodes.map((k,i)=>{
+ const id=k+wheelChannel;return '<div class="pressure-row" data-wheel="'+id+'"><span>'+['左前','右前','左后','右后'][i]+' <small>'+k.toUpperCase()+'</small></span>'+inlineStep(id,compact(m(id)).replace(' deg',''),['左前','右前','左后','右后'][i]+channels[wheelChannel][0])+'<i class="line-port"></i></div>'
+ }).join('')+'</div>';
+ q('#sw-right').innerHTML='<div class="wing-read"><span>尾翼角度</span>'+inlineStep('wing',compact(m('wing'))+'°','尾翼角度')+'</div>';
+ const reg=(title,body)=>'<div><span class="read-label">'+title+'</span><b>'+body+'</b></div>';
+ q('#sw-register').innerHTML=reg('前轮刹车比例',inlineStep('bias',compact(m('bias'))+'%','前轮刹车比例'))+reg('ABS · 防抱死',inlineStep('abs',compact(m('abs')),'ABS'))+reg('TC · 牵引力控制',inlineStep('tc',compact(m('tc')),'TC'))+reg('油量',inlineStep('fuel',compact(m('fuel'))+' L','油量'));
+ q('#sw-register').insertAdjacentHTML('beforeend',reg('气动计算前车高',inlineStep('frh',compact(m('frh'))+' mm','气动计算前车高'))+reg('气动计算后车高',inlineStep('aeroRearHeight',compact(m('aeroRearHeight'))+' mm','气动计算后车高'))+reg('前轴下压力',changedAero?'待游戏计算':file?'—':c.front+'%')+reg('前轴静态配重',file?'—':s.frontWeight+'%')+reg('交叉配重',file?'—':s.cross+'%')+reg('前分流板中央高度 · 基准',file?'—':state.car==='porsche'?'55.4 mm':'70.2 mm'));
+ paintGroups();
  const suffixes=wheelMode==='chassis'?['h',null,'sp','gap','cam']:['p'];
  for(const [i,suffix] of suffixes.entries()){if(!suffix)continue;const tr=q('#sw-wheelrows').rows[i];
   let related;
   wheelCodes.forEach((code,j)=>{const id=code+suffix,v=m(id);if(!v)return;
    const cell=tr.cells[j+1],change=garageSteps.fieldChange(state.car,id);
-   const value=v.value.replace(/\s*(N\/mm|mm|deg|kPa)$/,'');cell.replaceChildren(editButton(id,['左前','右前','左后','右后'][j]+v.zh,value));
+   const value=v.value.replace(/\s*(N\/mm|mm|deg|kPa)$/,'');cell.innerHTML=inlineStep(id,value,['左前','右前','左后','右后'][j]+v.zh);
    if(change){cell.dataset.changeLevel=change.level;related=change}
   });
   if(related){tr.cells[0].dataset.changeLevel=related.level;tr.cells[0].insertAdjacentHTML('beforeend',garageSteps.changeBadge(state.car,related))}
  }
- q('#sw-origin').textContent=c.origin+(api.fields().some(v=>v.dirty)?' · 已试调':'');
+ requestAnimationFrame(drawLeaders);
+ paintDraft();
+ q('#sw-origin').textContent=window.workbenchBaselineName();
+}
+function paintDraft(){
+ const fields=current().fields().filter(field=>field.dirty),esc=garageSteps.esc;
+ const jump=q('#open-draft-list');
+ jump.hidden=!fields.length;
+ jump.textContent='本次改动 · '+fields.length;
+ q('#draft-status').textContent=fields.length?'已改 '+fields.length+' 项 · 草稿待本场 Garage 检查':'当前使用基准。';
+ q('#draft-list').innerHTML=fields.map(field=>'<li><div><strong>'+esc(field.zh||field.label)+'</strong><small>'+
+  esc(tabsEN[field.tab]+' › '+field.group+' › '+field.label)+'</small></div><b>'+esc(field.base)+' <span>→</span> '+esc(field.value)+
+  '</b><button type="button" data-locate-garage="'+esc(field.id)+'">定位到 Garage</button></li>').join('');
 }
 function paintEdit(id){
  const m=current().meta(id);if(!m)return;
@@ -149,18 +145,72 @@ function paintEdit(id){
  const change=garageSteps.fieldChange(state.car,id);
  q('#edit-season').innerHTML=change?garageSteps.changeBadge(state.car,change):'';
 }
-function openEdit(id){
- if(!current().meta(id))return;
- const dialog=q('#edit-popup');activeId=id;recentField.set(state.car,id);
- paintEdit(id);
- if(!dialog.open)dialog.showModal();
- (dialog.querySelector('[data-dir]:enabled')||q('#go-game')).focus();
+
+let selectedWheel='lfp',trigger=null;
+function inlineStep(id,value,label){
+ const steps=current().meta(id).steps,esc=garageSteps.esc;
+ const button=(dir,text,available)=>'<button type="button" data-jog="'+dir+'" data-id="'+id+'" aria-label="'+esc(label+(dir<0?' 减一档':' 加一档'))+'" '+(available?'':'disabled')+'>'+text+'</button>';
+ return '<span class="jog">'+button(-1,'−',steps.prev)+'<button type="button" class="jog-value" data-open-field="'+id+'" aria-label="'+esc(label+' '+value)+'">'+esc(value)+'</button>'+button(1,'+',steps.next)+'</span>';
 }
+const diagram=q('.schematic'),image=q('#sw-portrait');
+q('#wheel-channel').onchange=e=>{wheelChannel=e.target.value;selectedWheel=selectedWheel.slice(0,2)+wheelChannel;paintDashboard()};
+function paintGroups(){
+ const fields=current().fields().filter(v=>!v.reading);
+ const groups=[
+  ['刹车脚感', /^(Front master cyl\.|Rear master cyl\.|Brake pads)$/],
+  ['转向与弯中平衡', /ARB|toe-in/i],
+  ['出弯与直道', /Gear stack|Friction Faces|Diff preload|Throttle shape/i],
+  ['颠簸与路肩', /damping/i]
+ ];
+ const esc=garageSteps.esc;
+ const expanded=new Set([...q('#other-fields').querySelectorAll('details[open]')].map(group=>group.dataset.task));
+ q('#other-fields').innerHTML=groups.map(([title,labels])=>{
+  const items=fields.filter(field=>labels.test(field.label));
+  return items.length?'<details data-task="'+esc(title)+'"'+(expanded.has(title)?' open':'')+'><summary>'+esc(title)+'</summary>'+items.map(v=>'<div class="catalog-row"><span>'+esc(v.zh||v.label)+
+    '<small>'+esc(v.group)+'</small></span>'+inlineStep(v.id,v.value,v.zh||v.label)+'</div>').join('')+'</details>':'';
+ }).join('');
+}
+window.workbenchSetup=()=>({car:state.car,profile:current().scope(),baseline:window.workbenchBaselineName(),fields:current().fields().map(({id,tab,group,label,zh,base,value,dirty,reading})=>({id,tab,group,label,zh,base,value,dirty,reading}))});
+function drawLeaders(){
+ if(!diagram.offsetWidth||!image.offsetWidth||!current())return;
+ const box=diagram.getBoundingClientRect(),img=image.getBoundingClientRect(),svg=q('.leaders');
+ const anchors=state.car==='porsche'?[[.47,.785],[.104,.71],[.855,.68],[.67,.59]]:[[.45,.79],[.11,.72],[.867,.665],[.69,.56]];
+ svg.setAttribute('viewBox','0 0 '+box.width+' '+box.height);
+ svg.innerHTML=wheelCodes.map((c,i)=>{
+  const id=c+wheelChannel,row=q('[data-wheel="'+id+'"]'),port=row.querySelector('.line-port').getBoundingClientRect();
+  row.classList.toggle('selected',id===selectedWheel);
+  const x=port.right-box.left,y=port.top+port.height/2-box.top,tx=img.left-box.left+anchors[i][0]*img.width,ty=img.top-box.top+anchors[i][1]*img.height,bend=Math.min(tx-7,x+10+4*i);
+  return '<g class="'+(id===selectedWheel?'hot ':'')+(i%2?'far':'')+'"><path d="M'+x+' '+y+' H'+bend+' L'+(tx-11)+' '+ty+' H'+tx+'"/><circle cx="'+tx+'" cy="'+ty+'" r="3"/></g>'
+ }).join('');
+}
+new ResizeObserver(drawLeaders).observe(diagram);image.addEventListener('load',drawLeaders);
+function selectWheel(id){if(wheelCodes.some(c=>c+wheelChannel===id)){selectedWheel=id;drawLeaders()}}
+function openEdit(id,btn,event){
+ if(!current().meta(id))return;
+ const d=q('#edit-popup');activeId=id;trigger=btn;selectWheel(id);paintEdit(id);
+ if(!d.open)d.showModal();
+ const r=btn.getBoundingClientRect(),pointer=event.detail>0;
+ const x=pointer?event.clientX:r.left,y=pointer?event.clientY:r.bottom;
+ const rect=d.getBoundingClientRect();
+ d.style.left=Math.max(6,Math.min(innerWidth-rect.width-6,x+6))+'px';
+ d.style.top=Math.max(6,Math.min(innerHeight-rect.height-6,y+rect.height+8<innerHeight?y+8:y-rect.height-6))+'px';
+ (d.querySelector('[data-dir]:enabled')||q('#go-game')).focus({preventScroll:true});
+}
+q('#edit-popup').addEventListener('close',()=>{if(trigger?.isConnected)trigger.focus({preventScroll:true})});
+q('#edit-popup').addEventListener('click',e=>{if(e.target===q('#edit-popup')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});
 root.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn)return;
- if(btn.hasAttribute('data-view')){showView(btn.dataset.view);if(view==='game'&&recentField.has(state.car))current().locate(recentField.get(state.car))}
- if(btn.hasAttribute('data-open-field'))openEdit(btn.dataset.openField);
+ if(btn.dataset.locateGarage){showView('game');current().locate(btn.dataset.locateGarage)}
+ if(view==='car'&&btn.closest('#p992')&&(btn.hasAttribute('data-locate')||btn.dataset.action==='findField'))showView('game');
+ if(btn.hasAttribute('data-view')){showView(btn.dataset.view);document.querySelector('#layout').scrollTop=0}
+ if(btn.hasAttribute('data-open-field'))openEdit(btn.dataset.openField,btn,e);
+ if(btn.hasAttribute('data-jog')){
+ const id=btn.dataset.id,jog=btn.dataset.jog,scope=btn.closest('td')?'#sw-wheelrows':btn.closest('.pressure-row')?'#sw-left':btn.closest('#sw-right')?'#sw-right':btn.closest('.catalog')?'#other-fields':'#sw-register';
+ if(current().step(id,Number(jog))){selectWheel(id);q(scope+' [data-id="'+id+'"][data-jog="'+jog+'"]:enabled')?.focus({preventScroll:true})}
+ }
 });
+
+
 q('#edit-steps').addEventListener('click',e=>{
  const button=e.target.closest('[data-dir]');if(!button||button.disabled)return;
  const dir=button.dataset.dir;
@@ -169,6 +219,7 @@ q('#edit-steps').addEventListener('click',e=>{
  (q('#edit-steps [data-dir="'+dir+'"]:enabled')||q('#edit-steps button:enabled')||q('#go-game')).focus();
 });
 q('#go-game').onclick=()=>{q('#edit-popup').close();showView('game');current().locate(activeId)};
+q('#open-draft-list').onclick=()=>q('.draft-summary').scrollIntoView({block:'center',inline:'nearest'});
 q('#export-list').onclick=()=>{
  const api=current(),rows=api.fields().filter(m=>!m.reading).map(m=>[tabsEN[m.tab],m.group,m.label,m.zh,m.base,m.value,m.dirty?'已调整':'基准'].join('\t'));
  const heading=[cars[state.car].name,api.scope(),q('#sw-track').selectedOptions[0].textContent].join(' · ');
@@ -177,5 +228,13 @@ q('#export-list').onclick=()=>{
 };
 
 
-garageSteps.ready.then(summary);
+function loadContext(){
+ const select=q('#sw-track');
+ select.replaceChildren(new Option('通用预览','general'),...(window.workbenchContext?.tracks??[]).map(({value,label})=>new Option(label,value)));
+ if([...select.options].some(option=>option.value===state.track))select.value=state.track;
+ state.track=select.value;
+ summary();
+}
+document.addEventListener('workbench-context',loadContext);
+garageSteps.ready.then(loadContext);
 })();

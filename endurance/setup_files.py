@@ -8,8 +8,9 @@ from endurance.paths import documents_dir
 from endurance.snapshot_files import parse_snapshot
 
 MANUAL = "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf"
+PORSCHE_MANUAL = "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf"
 LIMIT = 2_000_000
-PARSER_VERSION = 3
+PARSER_VERSION = 4
 
 
 def clean_line(text):
@@ -78,13 +79,18 @@ def parse_export(payload, name, car, track_id, track):
     lines = [clean_line(line) for line in ''.join(parser.parts).splitlines()]
     lines = [line for line in lines if line]
     text = '\n'.join(lines)
-    if car != "ferrari296gt3" or not re.search(r"Ferrari\s*296\s*GT3", '\n'.join(lines[:8]), re.I):
-        raise ValueError("文件内未识别到 Ferrari 296 GT3，不能仅凭文件名套用车型规则。")
+    headings = {
+        "ferrari296gt3": r"Ferrari\s*296\s*GT3",
+        "porsche992rgt3": r"porsche992rgt3|Porsche\s*911\s*GT3\s*R\s*\(992\)",
+    }
+    if car not in headings or not re.search(rf"(?:^|\s)(?:{headings[car]})(?=\s|:|$)", "\n".join(lines[:8]), re.I):
+        raise ValueError("设置内的车型与所选车型不同，或未能从 Garage Export 识别车型。")
     # Preserve every field; map only unambiguous, section-scoped labels.
     sections = {"front": "FrontBrakesLights", "front brakes lights": "FrontBrakesLights",
                 "rear": "Rear", "in-car dials": "InCarAdjustments", "in-car adjustments": "InCarAdjustments",
                 "left front": "LeftFront", "right front": "RightFront", "left rear": "LeftRear", "right rear": "RightRear",
-                "gears differential": "GearsDifferential", "aero balance calc": "AeroBalanceCalc"}
+                "gears differential": "GearsDifferential", "aero balance calc": "AeroBalanceCalc",
+                "tire type": "TireType", "front dampers": "FrontDampers", "rear dampers": "RearDampers"}
     fields = {"arb blades": "ArbBlades", "arb options": "ArbOptions", "total toe-in": "TotalToeIn", "rear wing angle": "RearWingAngle",
               "fuel level": "FuelLevel", "traction control setting": "TcSetting", "tc setting": "TcSetting", "ride height": "RideHeight",
               "spring rate": "SpringRate", "diff preload": "DiffPreload"}
@@ -119,7 +125,11 @@ def parse_export(payload, name, car, track_id, track):
     build = re.search(r"(?:Build(?: Version)?|Game Version)\s*:\s*(\d{4}\.\d{2}\.\d{2}\.\d+)", text, re.I)
     exported_track = next((r['value'] for r in raw if r['label'].lower() in {'track', 'track name'}), '')
     # A generic setup has an intended track chosen in the app, not a claimed observed layout.
-    if exported_track and exported_track.lower() not in {track.lower(), 'nürburgring gesamtstrecke vln', 'nurburgring gesamtstrecke vln', 'nürburgring combined - gesamtstrecke vln'}:
+    track_labels = {track.casefold()}
+    if str(track_id) == "262":
+        track_labels.update({"nürburgring gesamtstrecke vln", "nurburgring gesamtstrecke vln",
+                             "nürburgring combined - gesamtstrecke vln"})
+    if exported_track and exported_track.casefold() not in track_labels:
         raise ValueError(f"文件布局“{exported_track}”尚未匹配所选布局；保留文件，不跨布局套用建议。")
     return {"car": car, "track_id": track_id, "track": track, "build": build[1] if build else "unknown",
             "setup_flat": flat, "setup": {}, "source_name": Path(name).name, "source_kind": "setup_html",
@@ -128,7 +138,7 @@ def parse_export(payload, name, car, track_id, track):
             "track_context": "文件注明布局" if exported_track else "使用侧栏选择的目标布局；文件未注明适用布局",
             "planned_conditions": "dry", "observed_wetness": [], "official_verified": False,
             "official_status": "文件来源尚未独立鉴定；文件名不作为官方身份凭据",
-            "file_hash": hashlib.sha256(payload).hexdigest(), "source_document": MANUAL,
+            "file_hash": hashlib.sha256(payload).hexdigest(), "source_document": MANUAL if car == "ferrari296gt3" else PORSCHE_MANUAL,
             "parser_version": PARSER_VERSION}
 
 

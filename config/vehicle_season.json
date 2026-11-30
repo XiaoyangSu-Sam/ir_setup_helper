@@ -29,12 +29,32 @@
     {
       "title": "先看车检结果和对应字段",
       "url": "https://support.iracing.com/support/solutions/articles/31000151810-failed-tech",
-      "text": "在本场 Garage 应用设置后，等 Tech Inspection 完成。Passed Tech 表示该设置通过本场检查。出现 Failed Tech 时，查看高亮字段旁的提示文字。黄色警告或红色感叹号的通用含义未获官方确认，只有图标或颜色时，结果待核实。"
+      "text": "在本场 Garage 调整后等待 Tech Inspection 完成。Passed Tech 表示该设置通过本场检查。出现 Failed Tech 时，查看高亮字段旁的提示文字。仅有黄色或红色图标时，结果待核实。iRacing 公开资料没有列出这两台车的完整判定条件。"
     },
     {
       "title": "GT3 最低车高的测量位置",
       "url": "https://support.iracing.com/support/solutions/articles/31000176558-2025-season-3-release-notes-2024-06-10-01-",
       "text": "按 2025 S3 GT3 公告，最低车高取前分流板和车高读数中的最低点。车高报警时，先核对 CHASSIS 的静态车高和前分流板高度，以及目标场次用的油量。"
+    },
+    {
+      "title": "外倾角（Camber）· GT3 车检实例",
+      "url": "https://support.iracing.com/support/solutions/articles/31000177221-2025-season-4-patch-2-release-notes-2025-09-24-01-",
+      "text": "iRacing 确认 Aston Martin Vantage GT3 EVO 曾因外倾角未通过车检、却未高亮该栏。这个实例证明外倾角可以触发 GT3 车检失败。Ferrari 296 和 Porsche 992 的当前判定阈值待各自在 Garage 核对。"
+    },
+    {
+      "title": "冷胎压（Starting Pressure）· 已有最低限值依据",
+      "url": "https://support.iracing.com/support/solutions/articles/31000164646-2022-season-2-release-notes-2022-03-08-01-",
+      "text": "历史 GT3 公告明确有最低冷胎压。两台车当前干胎和雨胎的边界，以及超限时是限制选择还是单独拒绝过检，待本版 Garage 核对。"
+    },
+    {
+      "title": "尾翼、减振器和缓冲胶 · 待实测项目",
+      "url": "https://support.iracing.com/support/solutions/articles/31000176558",
+      "text": "2025 S3 公告确认 Ferrari 296 GT3 增加了可调缓冲胶间隙并更新了减振器。尾翼也是 Garage 调节项。这两台车的独立车检失败条件待实测。"
+    },
+    {
+      "title": "油量和固定设定 · 场次规则",
+      "url": "https://support.iracing.com/support/solutions/articles/31000159166-how-to-set-up-a-hosted-session",
+      "text": "官方 Hosted 说明证实场次能逐车设置燃油容量，也能采用固定设定。核对时要用目标场次的规则和油量。刹车比、ABS、TC、齿比、配重等是否有独立车检失败条件，仍待这两台车实测。"
     }
   ],
   "cars": {
@@ -48,6 +68,8 @@
         {"build": "2026.09.09.01", "title": "燃油效率（BoP）", "level": "limited", "fields": [], "text": "官方称燃油效率略有降低。"}
       ],
       "tech": [
+        {"title": "Ferrari · 外倾角调整范围", "url": "https://support.iracing.com/support/solutions/articles/31000172086-2024-season-1-release-notes-2023-12-05-04-", "text": "2024 S1 公告确认 Ferrari 296 GT3 的 Camber 调整限值曾改变，未给出可用于现在的数值边界。"},
+        {"title": "Ferrari · 弹簧刚度调整范围", "url": "https://support.iracing.com/support/solutions/articles/31000176558", "text": "2025 S3 公告明确扩大了 Ferrari 296 GT3 的弹簧刚度选择范围。弹簧改动后要重新核对车高。公告未说明弹簧刚度是否会单独造成 Failed Tech。"},
         {"title": "历史手册 · Ferrari 通用后静态车高", "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=17", "text": "2024 年手册列出 50.0–92.5 mm。本版本后悬架已更新，当前场次限值待 Garage 核对。"},
         {"title": "历史手册 · Ferrari 纽北官方基准", "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=21", "text": "手册的 nurburgring_ 官方设置按 70 mm 最低车高制作，只用于包括 Nordschleife 的布局。应用时以本场车检为准。"}
       ],
@@ -86,6 +108,7 @@
         {"build": "2026.10.01.01", "title": "进站限速器", "level": "unknown", "fields": [], "text": "调整了进站限速器的超速提示触发阈值。"}
       ],
       "tech": [
+        {"title": "Porsche 992 · 后轮前束调整范围", "url": "https://support.iracing.com/support/solutions/articles/31000172086-2024-season-1-release-notes-2023-12-05-04-", "text": "2024 S1 公告确认这台 Porsche GT3 R 的后轮前束（Rear Toe）有调整限值且曾改动。当前数值和单独触发 Failed Tech 的条件待核对。"},
         {"title": "Porsche 911 GT3 R (992) · 前后静态车高", "url": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf#page=18", "text": "车型手册解释了前后静态车高和弹簧座调整，未列出当前场次的车检限值。请在目标布局加载官方设置，再到 CHASSIS 核对本场提示。"}
       ],
       "notes_status": "本赛季 Garage NOTES 原文待复查。车型手册第 12 页有 TC / ABS 灯号说明，当前显示以游戏为准。",

@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+from endurance.setup_files import PARSER_VERSION
 import pytest
 from streamlit.testing.v1 import AppTest
 from endurance.storage import Store
@@ -28,13 +30,16 @@ def test_home_opens_tuning_and_keeps_sidebar_navigation(tmp_path, monkeypatch):
 
     app.button(key="enter-tuning").click().run()
     workspace = next(widget for widget in app.radio if widget.key == "workspace_page")
-    assert workspace.value == "赛前工作台"
+    assert workspace.value == "调教流程"
     assert "赛事报名" in workspace.options
     assert not app.exception
+    frame = next(f for f in app.get("component_instance") if f.proto.component_name == "endurance.ui_garage.vehicle_garage")
+    assert json.loads(frame.proto.json_args)["start_page"] == 0
+    workspace.set_value("赛前工作台").run()
     assert any(widget.label == "推荐依据" for widget in app.radio)
     assert any(widget.key == "telemetry-intake" for widget in app.file_uploader)
 
-    workspace.set_value("车辆工作台").run()
+    app.radio(key="workspace_page").set_value("车辆工作台").run()
     assert any(frame.proto.component_name == "endurance.ui_garage.vehicle_garage"
                for frame in app.get("component_instance"))
     assert all(widget.label != "当前驾驶记录" for widget in app.selectbox)
@@ -322,7 +327,7 @@ def test_existing_real_export_is_repaired_without_reupload(make_ibt, tmp_path, m
     assert any('45 → 30 deg' in m.value for m in app.markdown)
     db = Store(root)
     assert len(db.versions()) == 1 and db.versions()[0]['id'] == rid
-    assert db.versions()[0]['meta']['parser_version'] == 3
+    assert db.versions()[0]['meta']['parser_version'] == PARSER_VERSION
     db.close()
 
 

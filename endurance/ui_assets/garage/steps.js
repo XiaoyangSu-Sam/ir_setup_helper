@@ -24,14 +24,15 @@ const garageSteps = (() => {
   const rule=lookup(car,id,base);
   return !rule||rule.dry&&!dry?[0,0]:[-rule.index,rule.values.length-1-rule.index];
  }
- function status(car,id,base,offset,{dry=true,fixed=false}={}) {
+ function status(car,id,base,offset,{dry=true,fixed=false,locked=false}={}) {
   const rule=lookup(car,id,base),current=value(car,id,base,offset);
   const [lo,hi]=bounds(car,id,base,dry);
-  const editable=!fixed&&!!rule&&(!rule.dry||dry);
+  const editable=!fixed&&!locked&&!!rule&&(!rule.dry||dry);
   return {
    current, prev:editable&&offset>lo?value(car,id,base,offset-1):null,
    next:editable&&offset<hi?value(car,id,base,offset+1):null,
-   note:fixed?'固定调教 · 只读':!rule?(cars[car]?.blocked||cars[car]?.pending?.[id]||noStep):rule.dry&&!dry?'这个参数目前只开放已核对的干胎试调档位。':rule.note,
+   note:fixed?'固定调教 · 只读':base==='—'?'基准文件未提供可匹配的值。':locked?'该基准版本尚未核实，先查看原值。':!rule?(cars[car]?.blocked||cars[car]?.pending?.[id]||noStep):rule.dry&&!dry?'这个参数目前只开放已核对的干胎试调档位。':rule.note,
+   values:editable?rule.values:[],
    url:rule?.url
   };
  }
@@ -49,6 +50,21 @@ const garageSteps = (() => {
    '<summary aria-label="'+esc(scope+' · '+season(car)+' · '+change.label)+'">! '+esc(season(car)+' · '+change.label)+'</summary>'+
    '<div class="season-field-note"><strong>'+esc(change.title)+'</strong>'+source(change)+'</div></details>';
  }
+ function baselineValue(source,field){
+  const normalize=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'')
+   .replace(/^incardials$/,'incaradjustments').replace(/^tractioncontrolsetting$/,'tcsetting');
+  const section=normalize(field.group), label=normalize(field.label);
+  const values=new Set();
+  for(const row of source.rows){
+   if(normalize(row.section)===section&&normalize(row.label)===label)values.add(row.value);
+  }
+  if(values.size)return values.size===1?[...values][0]:'—';
+  for(const [path,value] of Object.entries(source.settings)){
+   const parts=path.split('.');
+   if(normalize(parts.at(-2))===section&&normalize(parts.at(-1))===label)values.add(value);
+  }
+  return values.size===1?[...values][0]:'—';
+ }
  function button(mark,target,dir,label,id) {
   const title=target?label+' → '+target:label+' · 无可用档位';
   return '<button type="button" data-field="'+esc(id)+'" data-dir="'+dir+'" aria-label="'+esc(title)+'" title="'+esc(title)+'" '+(target?'':'disabled')+'>'+mark+'</button>';
@@ -58,5 +74,5 @@ const garageSteps = (() => {
    button('−',step.prev,-1,label+' 上一档',id)+'<output class="value">'+esc(step.current)+'</output>'+
    button('＋',step.next,1,label+' 下一档',id)+'</span>';
  }
- return {ready,configure,notice,notesStatus,value,bounds,status,controls,noStep,season,changes,fieldChange,tech,source,changeBadge,esc};
+ return {ready,configure,notice,notesStatus,value,bounds,status,controls,noStep,season,changes,fieldChange,tech,source,changeBadge,esc,baselineValue};
 })();

@@ -27,6 +27,16 @@
   background: var(--el-canvas);
 }
 
+[data-testid="stMainBlockContainer"]:has(iframe[title$=".vehicle_garage"]) {
+  width: 100%;
+  max-width: none;
+  padding: 3.75rem 0 0;
+}
+iframe[title$=".vehicle_garage"] {
+  display: block;
+  height: calc(100dvh - 3.75rem);
+}
+
 .stMain h1 {
   margin-bottom: 8px;
   padding: 17px clamp(16px, 3vw, 32px) 18px;

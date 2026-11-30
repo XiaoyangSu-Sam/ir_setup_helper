@@ -1,0 +1,51 @@
+#gt-swatch .channel-row{margin:12px 0 -6px;color:var(--soft);font-size:13px}#wheel-channel{padding:4px 8px;background:#132422;color:#cdece2;border:1px solid #415e56;border-radius:3px}#gt-swatch[data-view=game] :is(.catalog,.channel-row){display:none}
+#gt-swatch .viewbar{position:sticky;top:0;z-index:3;margin:0;padding:8px;background:#132120;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#gt-swatch .view-actions{display:flex;flex-wrap:wrap;gap:6px}
+#gt-swatch[data-view=car] .all-fields{display:none}
+#gt-swatch[data-view=game] #p992 .side>:not(.tech),#gt-swatch[data-view=game] .f-traits{display:none}
+#gt-swatch[data-view=game] .instrument{background:#101b1c}
+#gt-swatch[data-view=game] .instrument:before,#gt-swatch[data-view=game] .unit-tag{display:none}
+#gt-swatch[data-view=game] :is(#p992,#f296) :is(.tabs,.f-tabs){border-bottom:1px solid var(--line)}
+#gt-swatch .draft-summary{display:grid;gap:10px;margin:14px 0;padding:13px 16px;background:#122221;border-left:2px solid #74c3ae}
+#gt-swatch .draft-summary h2{font-size:17px}
+#gt-swatch #draft-status{font-size:13px;color:var(--soft)}
+#gt-swatch #draft-list{margin:0;padding:0;list-style:none}
+#gt-swatch #draft-list:empty{display:none}
+#gt-swatch #draft-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 13px;padding:8px 0;border-top:1px solid var(--line)}
+#gt-swatch #draft-list small{display:block;color:var(--soft);overflow-wrap:anywhere}
+#gt-swatch #draft-list b{font-variant-numeric:tabular-nums;color:#a4eed8}
+#gt-swatch #draft-list span{color:var(--soft)}
+#gt-swatch .catalog{margin:18px 0}
+#gt-swatch .catalog h2{margin:0 0 8px;font-size:17px}
+#gt-swatch #other-fields details{padding:8px;border:1px solid var(--line);background:#132120}
+#gt-swatch #other-fields summary{color:#ade2d5}
+@container(max-width:450px){#gt-swatch #draft-list li{grid-template-columns:minmax(0,1fr) auto}#gt-swatch #draft-list button{grid-column:1/-1;justify-self:start}}
+#gt-swatch #sw-register{padding:12px 0;row-gap:14px;border-block:1px solid var(--line)}#gt-swatch #sw-register>div{display:grid;align-content:start;gap:2px;padding-inline:8px;min-width:0}#gt-swatch #sw-register>div>b{font:600 clamp(17px,2.4cqw,24px) var(--num);line-height:1.25}#gt-swatch .read-label{font-size:12px;color:#b1c7bf}
+
+#other-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 8px 16px;
+}
+#gt-swatch .catalog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  border-bottom: 1px solid #29403c;
+  font-size: 13px;
+}
+#gt-swatch .catalog-row small {
+  display: block;
+  color: #a4b7b2;
+  font-size: 11px;
+}
+#gt-swatch .catalog-row .jog-value { font-size: 16px; }
+#garage-file-fields dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+#garage-file-fields dd { margin: 0; color: var(--fg); }

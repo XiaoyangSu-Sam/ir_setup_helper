@@ -1,8 +1,11 @@
 """Local Streamlit UI. Run with: python -m streamlit run app.py."""
 from __future__ import annotations
 
+import csv
 from datetime import datetime
 import hashlib
+import io
+import json
 import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -27,6 +30,7 @@ from endurance.trial import trial_defaults
 from endurance.knowledge import initial_baseline
 from endurance.ui_guidance import choose_baseline, render_guidance, render_knowledge, subjective_validation
 from endurance.ui_garage import render_vehicle_workbench
+from endurance.ui_coach import render_coach
 from endurance.ui_personal_vehicle import render_personal_vehicle
 from endurance.ui_reference import render_full_lap, render_timing_demo
 from endurance.ui_adjustment import render_automatic_checks
@@ -34,9 +38,9 @@ from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import open_registration, show_registration, show_updates
 from endurance.ui_theme import CURRENT, REFERENCE, WARNING, app_css, show_chart
 from endurance.ui_video_reference import choose_video_reference, render_video_comparison
-from endurance.vehicle_season import CAR_NAMES, CHANGE_LEVELS, FIELD_NAMES, load_season, vehicle_status
+from endurance.vehicle_season import CAR_NAMES, CHANGE_LEVELS, FIELD_NAMES, WORKBENCH_IDS, load_season, official_url, vehicle_status
 
-st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide")
+st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide", initial_sidebar_state="collapsed")
 st.html(app_css())
 
 
@@ -65,8 +69,8 @@ if "workspace_page" not in st.session_state:
         tuning, registration = st.columns(2)
         with tuning, st.container(border=True):
             st.button("进入耐力调教", key="enter-tuning", type="primary", width="stretch",
-                      on_click=enter_workspace, args=("赛前工作台",))
-            st.caption("导入参考圈和基准设置，检查数据后开始调教。")
+                      on_click=enter_workspace, args=("调教流程",))
+            st.caption("从确认游戏环境开始，依次准备基准、调整车辆和复盘试跑。")
         with registration, st.container(border=True):
             st.button("赛事报名", key="enter-registration", width="stretch",
                       on_click=enter_workspace, args=("赛事报名",))
@@ -133,10 +137,10 @@ with st.sidebar:
     st.html('<div class="el-wordmark">ENDURANCE LAB</div>')
     st.title("耐力调教")
     st.caption("更愿意转向，也能稳定跑下去。")
-    page = st.radio("工作区", ["赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "车辆资料", "赛事报名"],
+    page = st.radio("工作区", ["调教流程", "赛前工作台", "车辆工作台", "弯道与参考圈", "驾驶记录", "试跑验证", "设置档案", "参数与搭配", "车辆资料", "赛事报名"],
                     label_visibility="collapsed", key="workspace_page")
     st.divider()
-    if page not in {"车辆工作台", "车辆资料", "赛事报名", "弯道与参考圈"} or (
+    if page not in {"调教流程", "车辆工作台", "车辆资料", "赛事报名", "弯道与参考圈"} or (
         page == "弯道与参考圈" and st.session_state.get("reference_view") == "单弯分析"
     ):
         cars = list(dict.fromkeys(["ferrari296gt3"] + [r["meta"]["car"] for r in records]))
@@ -172,7 +176,7 @@ def telemetry_status(record):
     return "已读取，暂无有效完整圈"
 
 
-def render_telemetry_intake():
+def render_telemetry_intake(*, in_workflow=False):
     with st.expander("遥测与参考圈文件", expanded=True):
         st.write("自己的试跑和参考圈都可上传 .ibt。工具会识别车型、布局和有效圈。")
         st.caption("从 iRacing 录制时，按 Alt + L 开始，跑完回到 Garage 等待文件写完。驾驶记录页可以查看自动扫描目录。教学视频的标记入口在「弯道与参考圈 → 单弯分析」。")
@@ -203,7 +207,7 @@ def render_telemetry_intake():
             st.dataframe(reports, hide_index=True, width="stretch")
         route = {"workspace_page": "弯道与参考圈", "reference_view": "全圈遥测"}
         if not current:
-            st.info("侧栏所选车型与布局下暂无驾驶记录。")
+            st.info("本次车型与布局下暂无驾驶记录。")
         else:
             status = telemetry_status(current)
             st.caption(f"当前记录 · {status} · 游戏版本 {current['meta']['build']}")
@@ -212,7 +216,8 @@ def render_telemetry_intake():
             st.caption(f"同车型、同布局有 {len(real)} 份真实完整圈记录，共 {count} 个有效圈。圈速比较还需核对游戏版本和试跑条件。")
             if any(r["id"] == current["id"] for r in real):
                 route["full-lap-record"] = current["id"]
-        st.button("查看全圈遥测", on_click=st.session_state.update, kwargs=route)
+        if not in_workflow:
+            st.button("查看全圈遥测", on_click=st.session_state.update, kwargs=route)
 
 
 def show_plan():
@@ -262,9 +267,10 @@ def show_plan():
                 st.caption("文件名仅供查找，不据此宣称设置适用于当前版本或赛道。")
 
 
-def show_vehicle_info():
-    st.title("车辆资料")
-    car = st.selectbox("车型", list(CAR_NAMES), format_func=CAR_NAMES.get, key="vehicle-information-car")
+def show_vehicle_info(car=None):
+    if car is None:
+        st.title("车辆资料")
+        car = st.selectbox("车型", list(CAR_NAMES), format_func=CAR_NAMES.get, key="vehicle-information-car")
     season = load_season()
     installed = read_installed_build()
     car_data = season["cars"][car]
@@ -284,7 +290,7 @@ def show_vehicle_info():
         with st.expander("本赛季官方公告"):
             for build, url in sorted(season["releases"].items(), reverse=True):
                 st.markdown(f"[iRacing {build}]({url})")
-        with st.expander("车检与最低车高"):
+        with st.expander("Garage 车检项目"):
             for entry in (*season["tech"], *car_data["tech"]):
                 st.markdown(f"**{entry['title']}**")
                 st.write(entry["text"])
@@ -371,12 +377,13 @@ def chart_trace(result, video=None):
     return fig
 
 
-def show_corners():
-    st.title("弯道与参考圈")
+def show_corners(*, in_workflow=False):
+    if not in_workflow:
+        st.title("弯道与参考圈")
     view = st.radio("分析视图", ["全圈遥测", "单弯分析", "Sebring 对比示例"], horizontal=True,
                     key="reference_view", label_visibility="collapsed")
     if view == "全圈遥测":
-        render_full_lap(records, samples)
+        render_full_lap(available if in_workflow else records, samples)
     elif view == "单弯分析":
         show_corner_segment()
     else:
@@ -493,11 +500,12 @@ def show_corner_segment():
                 st.info("没有可用位置变化。")
 
 
-def show_validation():
-    st.title("试跑验证")
+def show_validation(*, in_workflow=False):
+    if not in_workflow:
+        st.title("试跑验证")
     experiments = [e for e in store.experiments()
                    if e["car"] == car and e["track_id"] == selected_track[0]
-                   and (e.get("numeric_plan") or {}).get("track", selected_track[1]) == selected_track[1]]
+                   and (e.get("numeric_plan") or {}).get("track", e.get("track", selected_track[1])) == selected_track[1]]
     if not experiments:
         st.info("先在赛前工作台保存一个实验，再完成调整前后的试跑。")
         return
@@ -623,8 +631,9 @@ def show_validation():
         st.success("数据对比已保存。")
 
 
-def show_archive():
-    st.title("设置档案")
+def show_archive(*, in_workflow=False):
+    if not in_workflow:
+        st.title("设置档案")
     st.write("保存调教快照、验证记录和你的偏好。切换基准只影响助手里的比较起点。")
     if current:
         with st.form("snapshot"):
@@ -667,6 +676,238 @@ def show_archive():
                 st.write(e.get("feedback") or e["recommendation"]["feeling"] or "未填写反馈")
 
 
-{"车辆工作台": render_vehicle_workbench, "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
+def workflow_tracks():
+    nordschleife = ("262", "nurburgring combinedshortb")
+    tracks = {nordschleife: "纽博格林 · Gesamtstrecke VLN"}
+    for record in records:
+        meta = record["meta"]
+        if meta["car"] in CAR_NAMES and not is_simulated(meta) and meta["track_id"] not in ("unknown", ""):
+            label = "Sebring · International" if meta["track_id"] == "95" else meta["track"]
+            tracks.setdefault((meta["track_id"], meta["track"]), label)
+    if not any(track_id == "95" for track_id, _ in tracks):
+        tracks[("95", "sebring")] = "Sebring · International"
+    return {json.dumps(key, ensure_ascii=False): (key, label) for key, label in tracks.items()}
+
+
+def garage_baseline(meta, track, installed):
+    actual_build = meta.get("file_build", meta.get("build"))
+    matched = bool(installed and actual_build == installed.get("build"))
+    payload = {
+        "workbench_car": WORKBENCH_IDS[meta["car"]],
+        "context": track,
+        "name": meta.get("source_name") or "本机设置快照",
+        "matched": matched,
+        "rows": meta.get("raw_fields", []),
+        "settings": {key: str(value) for key, value in meta.get("setup_flat", {}).items()
+                     if type(value) in (str, int, float)},
+    }
+    payload["key"] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return payload
+
+
+def workflow_environment(installed):
+    pack = load_season()
+    if installed:
+        st.success(f"已读取 iRacing {installed['build']} · {Path(installed['path']).parent}")
+        if installed["build"] != pack["build"]:
+            st.warning(f"当前资料包已复核至 {pack['build']}。尚未复核的档位保持只读。")
+    else:
+        st.info("没有检测到 iRacing 安装。仍可查看手册和导入本机资料。")
+    if st.button("重新读取本机安装"):
+        st.session_state.pop("garage_install", None)
+        st.rerun()
+    with st.form("garage-custom-path"):
+        preferred_path = st.text_input("自定义安装目录（可选）", help="也可填该目录里的 iRacingSim64DX11.exe 或 iRacing UI 的可执行文件路径。")
+        if st.form_submit_button("读取该路径的版本"):
+            path = Path(preferred_path.strip().strip('"'))
+            if not path.is_absolute() or str(path).startswith(("\\\\", "//")):
+                st.error("请选择本机的完整安装目录。")
+            else:
+                if path.name.casefold() in {"iracingsim64dx11.exe", "iracingui.exe"}:
+                    path = path.parent.parent if path.parent.name.casefold() == "ui" else path.parent
+                result = read_installed_build([path])
+                if result is None:
+                    st.error("该路径未找到可读的 iRacing 版本文件。")
+                else:
+                    st.session_state["garage_install"] = result
+                    st.rerun()
+    year, season = pack["season"].split(" S")
+    if st.button(f"扫描 {pack['season']} 官方公告"):
+        from scripts.scan_vehicle_season import scan_releases
+        try:
+            with st.spinner("核对 iRacing 官方公告…"):
+                _, releases = scan_releases(year, season)
+            st.session_state["garage_release_scan"] = releases
+        except (OSError, ValueError) as exc:
+            st.error(f"这次无法读取官方公告。{exc}")
+    for release in st.session_state.get("garage_release_scan", []):
+        unchanged = pack["release_text_sha256"].get(release["build"]) == release["content_sha256"]
+        st.markdown(f"[{release['build']}]({release['url']}) · {'与资料包一致' if unchanged else '有更新，待复核'}")
+
+
+def workflow_documents(car):
+    pack = load_season()
+    if st.button("核对官方手册是否更新"):
+        from scripts.scan_vehicle_season import scan_manuals
+        try:
+            with st.spinner("读取 iRacing 官方车型手册…"):
+                _, manuals = scan_manuals()
+            info = manuals[car]
+            reviewed = pack["cars"][car]
+            unchanged = info["sha256"] == reviewed["manual_sha256"] and info["listed_url"] == reviewed["manual"]
+            st.markdown(f"[官方车型手册]({info['listed_url']}) · {'与资料包一致' if unchanged else '有更新，待复核'}")
+        except (OSError, ValueError) as exc:
+            st.error(f"这次无法读取官方手册。{exc}")
+    key = f"garage:links:{car}"
+    with st.form(key, clear_on_submit=True):
+        link = st.text_input("保存官方资料链接（可选）", max_chars=2048)
+        if st.form_submit_button("保存链接"):
+            try:
+                accepted = official_url(link)
+            except ValueError:
+                accepted = False
+            if accepted:
+                links = store.get_setting(key, [])
+                store.set_setting(key, list(dict.fromkeys([*links, link])))
+            else:
+                st.error("请输入 iRacing 的官方 HTTPS 地址。")
+    for link in store.get_setting(key, []):
+        st.link_button("打开保存的官方资料", link)
+    show_vehicle_info(car)
+
+
+def changed_garage_fields(event):
+    draft = event.get("draft")
+    if not isinstance(draft, dict) or not isinstance(draft.get("fields"), list) or len(draft["fields"]) > 200:
+        return []
+    keys = ("id", "group", "label", "zh", "base", "value")
+    return [{key: field[key] for key in keys}
+            for field in draft["fields"] if isinstance(field, dict) and field.get("dirty") is True
+            and all(isinstance(field.get(key), str) and len(field[key]) <= 160 for key in keys)
+            and field["base"] != field["value"]]
+
+
+def save_garage_trial(event, car, track):
+    changes = changed_garage_fields(event)
+    if not changes:
+        return
+    name = str(event["draft"].get("baseline", ""))[:160]
+    focus = st.session_state.get(f"garage-focus:{car}:{track[0]}:{track[1]}", "")
+    context = {"car": car, "track_id": track[0], "track": track[1], "baseline_name": name, "garage_changes": changes}
+    existing = next((e for e in store.experiments() if all(e.get(k) == v for k, v in context.items())), None)
+    if not existing:
+        store.save_experiment({**context, "mode": "车辆工作台", "status": "待试跑",
+                               "before_records": [], "candidate_after_records": [],
+                               "recommendation": {"symptom": "车辆工作台试调", "corner": focus, "feeling": "",
+                                                  "parameter": "、".join(r["zh"] or r["label"] for r in changes),
+                                                  "current": " / ".join(r["base"] for r in changes),
+                                                  "direction": " / ".join(r["value"] for r in changes),
+                                                  "verification": "先在 iRacing Garage 核对车检，再选同布局的调整前后驾驶段。"}})
+    st.success("试跑记录已建立。可以保存手感，或配对调整前后的遥测。")
+
+
+def workflow_exports(car, track):
+    trials = [e for e in store.experiments() if e.get("garage_changes") and
+              (e["car"], e["track_id"], e.get("track")) == (car, *track)]
+    if not trials:
+        return
+    trial = st.selectbox("导出试跑记录", trials, format_func=lambda e: f"{local_date(e['created_at'])} · {e['recommendation']['parameter']}")
+    rows = trial["garage_changes"]
+    csv_output = io.StringIO()
+    writer = csv.writer(csv_output)
+    writer.writerow(["分组", "游戏字段", "基准", "调后"])
+    def spreadsheet_text(value):
+        return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+    writer.writerows(tuple(spreadsheet_text(r[key]) for key in ("group", "label", "base", "value")) for r in rows)
+    lines = [f"# {CAR_NAMES[car]} 调教试跑", track[1], trial["status"], "",
+             *[f"- {r['group']} / {r['label']}   {r['base']} → {r['value']}" for r in rows], "",
+             *[f"- {item['verdict']}。{item['notes']}" for item in trial.get("subjective_history", [])]]
+    columns = st.columns(3)
+    columns[0].download_button("改动 CSV", "\ufeff" + csv_output.getvalue(), "garage-changes.csv", "text/csv")
+    columns[1].download_button("复盘 Markdown", "\n".join(lines), "garage-review.md", "text/markdown")
+    columns[2].download_button("试跑资料 JSON", json.dumps(trial, ensure_ascii=False, indent=2), "garage-trial.json", "application/json")
+
+
+def show_garage_workflow(start_page):
+    global car, selected_track, available, current
+    choices = workflow_tracks()
+    installed = st.session_state.get("garage_install") or read_installed_build()
+    event = render_vehicle_workbench(start_page, tracks=[{"value": value, "label": label} for value, (_, label) in choices.items()],
+                                     baseline=st.session_state.get("garage_baseline"), installed=installed)
+    event = event if isinstance(event, dict) else {}
+    step = event.get("page", start_page)
+    garage_car = event.get("car", "porsche")
+    track_key = event.get("track", "general")
+    car = next((identifier for identifier, alias in WORKBENCH_IDS.items() if alias == garage_car), None)
+    if car is None or type(step) is not int or step not in range(7) or not isinstance(track_key, str):
+        return
+    if step == 0:
+        workflow_environment(installed)
+        return
+    if step == 1:
+        workflow_documents(car)
+        return
+    if step == 3:
+        return
+    if track_key not in choices:
+        if step == 2:
+            st.info("在上方选择实际赛道布局。也可先导入 .ibt，识别后会补进赛道列表。")
+            available, current = [], None
+            render_telemetry_intake(in_workflow=True)
+            return
+        st.info("本次仍是通用预览。回到「选择赛前基准」选定实际布局后可读取相应记录。")
+        return
+    selected_track = choices[track_key][0]
+    focus_key = f"garage-focus:{car}:{selected_track[0]}:{selected_track[1]}"
+    scope = f"{car}:{track_key}"
+    coach_context = f"{CAR_NAMES[car]} · {choices[track_key][1]}"
+    available = [r for r in records if (r["meta"]["car"], r["meta"]["track_id"], r["meta"]["track"]) == (car, *selected_track)]
+    current = (by_id[analysis_selection("本次驾驶记录", [r["id"] for r in available],
+                                       key=f"garage-record:{car}:{track_key}", format_func=lambda x: record_label(by_id[x]))]
+               if available else None)
+    if step == 2:
+        render_telemetry_intake(in_workflow=True)
+        meta, source = choose_baseline(store, current, car, selected_track)
+        if meta and meta.get("setup_flat") and not is_simulated(meta) and st.button("在车辆工作台使用这份基准"):
+            st.session_state["garage_baseline"] = garage_baseline(meta, track_key, installed)
+            st.rerun()
+        active = st.session_state.get("garage_baseline")
+        if active and (active["context"], active["workbench_car"]) == (track_key, garage_car):
+            st.success(f"工作台基准已选定 · {active['name']}")
+            if st.button("恢复工作台示例基准"):
+                st.session_state.pop("garage_baseline")
+                st.rerun()
+        mode = st.radio("推荐依据", ["凭感觉", "凭数据", "感觉 + 数据"], horizontal=True)
+        render_guidance(store, current, car, selected_track, profile, mode, meta, source)
+        render_coach(f"prepare:{scope}", coach_context + f"\n建议依据 · {mode}")
+    elif step == 4:
+        st.text_input("本次重点弯道（可选）", key=f"input:{focus_key}",
+                      value=st.session_state.get(focus_key, ""), max_chars=120)
+        st.session_state[focus_key] = st.session_state[f"input:{focus_key}"]
+        render_telemetry_intake(in_workflow=True)
+        show_corners(in_workflow=True)
+    elif step == 5:
+        if event.get("action") == "trial":
+            save_garage_trial(event, car, selected_track)
+        render_telemetry_intake(in_workflow=True)
+        show_validation(in_workflow=True)
+        trial = next((e for e in store.experiments() if e.get("garage_changes") and
+                      (e["car"], e["track_id"], e.get("track")) == (car, *selected_track)), None)
+        if trial:
+            for field in trial["garage_changes"]:
+                coach_context += f"\n{field['group']} / {field['label']}  {field['base']} → {field['value']}"
+            for feedback in trial.get("subjective_history", [])[-1:]:
+                coach_context += f"\n手感记录 · {feedback['verdict']}。{feedback['notes'][:300]}"
+            result = trial.get("result")
+            if result:
+                coach_context += f"\n本机对比观测 · {result.get('conclusion', '')}"
+        render_coach(f"trial:{scope}", coach_context)
+    elif step == 6:
+        workflow_exports(car, selected_track)
+        show_archive(in_workflow=True)
+
+
+{"调教流程": lambda: show_garage_workflow(0),
+ "车辆工作台": lambda: show_garage_workflow(3), "赛前工作台": show_plan, "驾驶记录": show_data, "弯道与参考圈": show_corners,
  "试跑验证": show_validation, "设置档案": show_archive, "赛事报名": show_registration,
  "参数与搭配": lambda: render_knowledge(store, current, car, selected_track), "车辆资料": show_vehicle_info}[page]()

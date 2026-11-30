@@ -5,8 +5,9 @@ const tabs=['TIRES/AERO','CHASSIS','DAMPERS','NOTES'];
 const wheels=['LEFT FRONT','RIGHT FRONT','LEFT REAR','RIGHT REAR'], codes=['lf','rf','lr','rr'];
 const manual='https://s100.iracing.com/wp-content/uploads/2023/09/Porsche-911-GT3-R-992-Manual-V3.pdf';
 const fields=new Map(), garage=q('#gcontent'), state={tab:0,draft:{},applied:{},library:false};
+let imported=null;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const datum=(id,label,value,scope='')=>{fields.set(id,{id,label,value,scope});return id};
+const datum=(id,label,value,scope='')=>{fields.set(id,{id,label,value,scope,sample:value});return id};
 const f=datum;
 f('type','Tire type','Dry');f('frh','Front RH at speed','44 mm');f('aeroRearHeight','Rear RH at speed','45 mm');f('wing','Wing setting','10.7 degrees');
 codes.forEach((c,i)=>{const front=i<2,s=wheels[i];
@@ -24,7 +25,7 @@ const dlabels=['Low Speed Compression damping','High Speed Compression damping',
 const get=(id,s=state.draft)=>s[id]??0;
 const full=id=>{const v=fields.get(id);return [v.scope,v.label].filter(Boolean).join(' · ')};
 const display=(id,s=state.draft)=>garageSteps.value('porsche',id,fields.get(id).value,get(id,s));
-const stepStatus=id=>garageSteps.status('porsche',id,fields.get(id).value,get(id),{fixed:q('#raceMode').value==='fixed',dry:display('type')==='Dry'});
+const stepStatus=id=>garageSteps.status('porsche',id,fields.get(id).value,get(id),{fixed:q('#raceMode').value==='fixed',dry:display('type')==='Dry',locked:imported&&!imported.matched});
 const describe=display;
 const headings = {
  'TIRES/AERO':'轮胎与气动','CHASSIS':'底盘','DAMPERS':'减振器','NOTES':'说明',
@@ -97,7 +98,7 @@ const row=id=>{
  const change=garageSteps.fieldChange('porsche',id);
  return '<div class="row '+(get(id)?'changed':'')+'"'+(change?' data-change-level="'+change.level+'"':'')+'>'+fieldLabel(v.label,id,change)+garageSteps.controls(id,label,stepStatus(id))+'</div>';
 };
-const ro=(l,v)=>'<div class="row">'+fieldLabel(l)+'<span class="reading">'+v+'</span></div>';
+const ro=(l,v)=>'<div class="row">'+fieldLabel(l)+'<span class="reading">'+(imported?'—':v)+'</span></div>';
 const group=(t,body)=>'<div class="group"><h3>'+headingLabel(t)+'</h3>'+body+'</div>';
 const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
 const rows=ids=>ids.map(row).join('');
@@ -154,13 +155,14 @@ let pendingPath=null;
 let rangeMode='preview';
 const passedSetups=new Map();
 const calculator=id=>id==='frh'||id==='aeroRearHeight';
-const contextId=()=>JSON.stringify([profile,q('#techTrack').value.trim(),q('#sessionId').value.trim()]);
+const contextId=()=>JSON.stringify([imported?.key??'',profile,q('#techTrack').value.trim(),q('#sessionId').value.trim()]);
 const haveContext=()=>Boolean(q('#techTrack').value.trim()&&q('#sessionId').value.trim());
 const physicalKey=spec=>JSON.stringify(Array.from(fields.keys()).filter(k=>!calculator(k)&&get(k,spec)).map(k=>[k,get(k,spec)]));
 const qualificationKey=spec=>contextId()+physicalKey(spec);
 const qualified=spec=>haveContext()?passedSetups.get(qualificationKey(spec)):undefined;
 const recipeKeys=(axis=targetAxis)=>targetFields[axis];
 function positions(axis=targetAxis){
+ if(imported&&!imported.matched)return [0];
  let low=-Infinity,high=Infinity;
  for(const id of recipeKeys(axis)){
   const [lo,hi]=garageSteps.bounds('porsche',id,fields.get(id).value,display('type')==='Dry');
@@ -227,7 +229,7 @@ function createAxes(){
 function drawTarget(){
  for(const b of q('#goalModes').children)b.setAttribute('aria-pressed',String(b.dataset.rangeMode===rangeMode));
  for(const b of q('#baseProfiles').children)b.setAttribute('aria-pressed',String(b.dataset.profile===profile));
- q('#profileHint').textContent=profile==='endurance'?'截图基准 · 100.0 L，耐力赛起点':'工作台建议 · 减少起步油量，按排位圈数核对用量';
+ q('#profileHint').textContent=imported?imported.name:profile==='endurance'?'截图基准 · 100.0 L，耐力赛起点':'工作台建议 · 减少起步油量，按排位圈数核对用量';
  const verified=rangeMode==='verified',fixed=q('#raceMode').value==='fixed';
  for(const [id,{slider,el,info}] of axisRows){
  if(!slider)continue;
@@ -343,7 +345,7 @@ function drawInspection(){
  else if(techKeys().length){lead.textContent='本页已保留改动，请在游戏里调到实际档位，再看车检结果。'}
  else{lead.textContent='参考截图中的基准已通过当时的车检。本场结果待核对。'}
  const keys=techKeys();
- q('#techPlan').textContent=keys.length?'待对照 · '+keys.map(k=>termFor(fields.get(k).label,k)[0]+' '+describe(k,state.draft)).join('、'):'待对照 · 保时捷 992 截图基准（100.0 L）';
+ q('#techPlan').textContent=keys.length?'待对照 · '+keys.map(k=>termFor(fields.get(k).label,k)[0]+' '+describe(k,state.draft)).join('、'):'待对照 · '+(imported?.name||'保时捷 992 截图基准（100.0 L）');
  q('#techFile').disabled=false;q('#captureGarage').disabled=false;
  if(!current&&keys.some(k=>k==='fuel'||codes.some(c=>k===c+'h'||k===c+'sp')))lead.textContent+=' 油量或悬架变了，先看 Garage 的静态车高和游戏标出的项目。';
  if(current&&record.result==='pass'&&selectedAssist!==-1)lead.textContent=record.track+' · '+assists[selectedAssist].try;
@@ -509,12 +511,19 @@ all.className='all-fields';const cap=document.createElement('summary');cap.textC
 root.addEventListener('click',ev=>{if(ev.target.closest('[data-locate],[data-action=findField]'))all.open=true},true);
 render();
 function trackContext(track){
- const next=track==='sebring'?'Sebring · International':'';
+ const next=track||'';
  if(activeTrack===track)return;
  activeTrack=track;q('#techTrack').value=next;clearProof();rangeMode='preview';render();
 }
-let activeTrack='general';
-return {meta,step,locate,all,trackContext,fields:()=>Array.from(fields.keys()).map(meta),theme:view=>{all.open=view==='game';root.classList.toggle('game-view',view==='game')},scope:()=>profile==='qualify'?'Qualify':'Endurance'};
+let activeTrack='';
+function loadBaseline(source){
+ if((source?.key??null)===(imported?.key??null))return;
+ imported=source;
+ state.draft={};state.applied={};profileSessions.clear();pendingPath=null;rangeMode='preview';clearProof();
+ for(const [id,field] of fields)field.value=source?garageSteps.baselineValue(source,meta(id)):field.sample;
+ render();
+}
+return {meta,step,locate,all,trackContext,loadBaseline,fields:()=>Array.from(fields.keys()).map(meta),theme:view=>{all.open=view==='game';root.classList.toggle('game-view',view==='game')},scope:()=>profile==='qualify'?'Qualify':'Endurance'};
 
 
 }

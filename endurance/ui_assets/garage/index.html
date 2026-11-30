@@ -1,17 +1,36 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endurance Lab · 调教工作台</title><style>html,body{margin:0;background:#0a1112}</style><link rel="stylesheet" href="garage.css"><link rel="stylesheet" href="dashboard.css"></head><body><div id="gt-swatch" lang="zh-CN">
-<header class="toolbar"><strong><b class="bars"></b> ENDURANCE LAB</strong><div class="pickers"><label>车辆<select id="sw-car"><option value="porsche">Porsche 911 GT3 R (992)</option><option value="ferrari">Ferrari 296 GT3</option></select></label><label>赛道<select id="sw-track"><option value="general">General · 通用</option><option value="sebring">Sebring · International</option></select></label><button id="sw-docs" aria-expanded="false">车辆资料 ↗</button></div></header>
-<section class="filePanel" id="sw-files" hidden><div class="filehead"><h2>车辆资料</h2><span id="sw-filectx"></span></div><div id="sw-filelist"></div><div class="filelinks"><label class="upload">选择手册<input type="file" id="sw-upload" accept="application/pdf,image/*"></label><a id="sw-manual" target="_blank" rel="noopener">官方车型手册 ↗</a></div><details><summary>添加官方资料链接</summary><form id="sw-links"><label>iRacing 官方网址 <input type="url" required></label><button>添加</button></form></details></section>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endurance Lab · 调教工作台</title><style>html,body{margin:0;background:#0a1112}</style><link rel="stylesheet" href="garage.css"><link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="flow.css"><link rel="stylesheet" href="review.css"></head><body>
+<div id="layout">
+<aside id="rail"><div class="brand"><i></i> ENDURANCE LAB</div><h2>耐力调教</h2><nav id="stages" aria-label="调教流程"></nav><div class="rail-foot"><b>本地工作台</b><span data-season></span></div></aside>
+<main id="flow-main"><header id="page-head"><span id="crumb"></span><button id="mobile-menu" aria-expanded="false">调教步骤 ▾</button></header>
+<section class="flow-stage" data-page="0"><h1>确认游戏环境</h1><p>下方可重新读取本机版本，或验证自定义安装位置。</p></section>
+<section class="flow-stage" data-page="1" hidden><h1>准备车型资料</h1><section class="formcard inline-form"><label>车辆<select id="model"><option value="porsche">Porsche 911 GT3 R (992)</option><option value="ferrari">Ferrari 296 GT3</option></select></label><a id="manual-source" target="_blank" rel="noopener">官方车型手册 ↗</a></section></section>
+<section class="flow-stage" data-page="2" hidden><h1>选择赛前基准</h1><section class="formcard inline-form"><label>赛道<select id="track"></select></label><span id="baseline"></span></section></section>
+<section class="flow-stage" data-page="4" hidden><h1>弯道与参考圈</h1><p id="ref-context"></p></section>
+<section class="flow-stage" data-page="5" hidden><h1>记录试跑结果</h1><p>先保存本次改动，再对照真实试跑或记录驾驶感受。</p><button type="button" id="save-garage-trial">用当前改动建立试跑记录</button></section>
+<section class="flow-stage" data-page="6" hidden><h1>设定归档</h1><section class="formcard inline-form"><strong id="final-car"></strong><span id="final-context"></span><button type="button" id="get-list">下载设定清单</button></section></section>
+<section class="flow-stage" data-page="3" hidden>
+
+<div id="gt-swatch" lang="zh-CN">
+<header class="toolbar"><strong><b class="bars"></b> ENDURANCE LAB</strong><div class="pickers"><label>车辆<select id="sw-car"><option value="porsche">Porsche 911 GT3 R (992)</option><option value="ferrari">Ferrari 296 GT3</option></select></label><label>赛道<select id="sw-track"><option value="general">通用预览</option></select></label><button id="sw-docs" aria-expanded="false">车辆资料</button></div></header>
+<section class="filePanel" id="sw-files" hidden><div class="filehead"><h2>车辆资料</h2><span id="sw-filectx"></span></div><div class="filelinks"><a id="sw-manual" target="_blank" rel="noopener">官方车型手册 ↗</a><button type="button" id="manage-docs">打开本机资料</button></div></section>
+<nav class="viewbar" aria-label="工作台视图">
+ <div role="group" aria-label="切换视图"><button data-view="car" aria-pressed="true">车辆工作台</button><button data-view="game" aria-pressed="false">iRacing 对照</button></div>
+ <div class="view-actions"><button type="button" id="open-draft-list" hidden>本次改动</button><button type="button" id="export-list">下载设定清单</button></div>
+</nav>
 <section class="instrument" aria-label="车辆设定摘要">
 <div class="titleblock"><div class="make" id="sw-make"></div><h1 id="sw-title"></h1><div class="unit-tag">SETUP SUMMARY <span>/</span> 设定摘要</div></div>
-<nav class="viewbar" aria-label="工作台视图"><div role="group" aria-label="切换视图"><button data-view="car" aria-pressed="true">车辆工作台</button><button data-view="game" aria-pressed="false">iRacing 对照</button></div><button id="export-list">下载设定清单 ↓</button></nav><div class="schematic"><div class="stats left" id="sw-left"></div><div class="car-figure"><img id="sw-portrait" src="911-GT3-R-992.webp" alt="保时捷 911 GT3 R（992）"><button class="pin-edit" data-open-field="lfp">左前胎压</button><button class="pin-edit wing" data-open-field="wing">尾翼</button></div><div class="stats right" id="sw-right"></div></div>
+<div class="channel-row"><label>车图调节 <select id="wheel-channel"><option value="p">冷胎压</option><option value="h">静态车高</option><option value="cam">外倾角</option></select></label></div><div class="schematic"><svg class="leaders" aria-hidden="true"></svg><div class="stats left" id="sw-left"></div><div class="car-figure"><img id="sw-portrait" src="911-GT3-R-992.webp" alt="保时捷 911 GT3 R（992）"></div><div class="stats right" id="sw-right"></div></div>
 <div class="readouts" id="sw-register"></div>
 <section class="wheel-block" aria-labelledby="sw-wheels-title">
 <header class="wheel-head"><h2 id="sw-wheels-title">四轮设定 <small>WHEEL SETUP</small></h2><div class="wheel-switch" aria-label="四轮数据类别" role="group"><button type="button" data-mode="chassis" aria-pressed="true">底盘</button><button type="button" data-mode="tires" aria-pressed="false">轮胎</button></div></header>
 <table class="wheel-table"><thead><tr><th scope="col">项目</th><th scope="col">左前 <span>LF</span></th><th scope="col">右前 <span>RF</span></th><th scope="col">左后 <span>LR</span></th><th scope="col">右后 <span>RR</span></th></tr></thead><tbody id="sw-wheelrows"></tbody></table></section>
+<section class="catalog"><h2>按驾驶任务调整</h2><div id="other-fields"></div></section>
 <footer><span><i></i> <span id="sw-origin"></span></span><span id="sw-context"></span><span id="sw-season" role="status"></span></footer></section>
+<section class="draft-summary" aria-labelledby="draft-heading"><div><h2 id="draft-heading">本次改动</h2><p id="draft-status"></p></div><ol id="draft-list"></ol></section>
 <div class="garage-guides">
+ <details id="garage-file-fields" hidden><summary>基准原始字段</summary><dl></dl></details>
  <details id="garage-changes" hidden><summary id="garage-changes-title">本赛季改动</summary><p>红色「重点复核」用于官方注明大幅改动，或已证实的档位和车检限值变化。绿色「小幅改动」用于官方注明的小改动。琥珀色表示改动幅度未公布。</p><div id="garage-changes-content"></div></details>
- <details id="garage-tech" hidden><summary>车检与最低车高</summary><div id="garage-tech-content"></div></details>
+ <details id="garage-tech" hidden><summary>Garage 车检项目</summary><div id="garage-tech-content"></div></details>
 </div>
 <dialog id="edit-popup"><form method="dialog"><div class="dlg-head"><span>GARAGE</span><button aria-label="关闭">×</button></div><p id="edit-path"></p><h2 id="edit-name"></h2><p id="edit-tip"></p><div id="edit-steps"></div><p id="edit-base"></p><p id="edit-evidence"></p><div id="edit-season"></div><div class="dlg-actions"><button type="button" id="go-game">定位到 iRacing 对照 ↗</button><button>完成</button></div></form></dialog><div id="editors"><div id="p992" lang="zh-CN">
 
@@ -29,4 +48,4 @@
 <p id="techNotice" role="status"></p><a href="https://support.iracing.com/support/solutions/articles/31000151810-failed-tech" target="_blank" rel="noopener">iRacing 车检说明 ↗</a></details></section>
 </aside></main>
 <section id="library" hidden></section></div><section id="f296" hidden></section></div>
-</div><script src="steps.js"></script><script src="porsche.js"></script><script src="ferrari.js"></script><script src="dashboard.js"></script><script src="embed.js"></script></body></html>
+</div></section><footer id="advance"><span id="progress-text"></span><button id="next"></button></footer></main></div><script src="steps.js"></script><script src="porsche.js"></script><script src="ferrari.js"></script><script src="dashboard.js"></script><script src="flow.js"></script><script src="embed.js"></script></body></html>
