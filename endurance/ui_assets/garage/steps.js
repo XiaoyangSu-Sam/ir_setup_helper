@@ -36,6 +36,19 @@ const garageSteps = (() => {
   };
  }
  const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const season=car=>cars[car]?.season??'';
+ const changes=car=>cars[car]?.changes??[];
+ const fieldChange=(car,id)=>changes(car).find(change=>change.fields.includes(id));
+ const tech=car=>cars[car]?.tech??[];
+ function source(entry){
+  return '<p>'+esc(entry.text)+' <a href="'+esc(entry.url)+'" target="_blank" rel="noopener">'+
+   (entry.build?'官方公告 '+esc(entry.build):'查看官方资料')+' ↗</a></p>';
+ }
+ function changeBadge(car,change,scope=change.title){
+  return '<details class="season-field" data-change-level="'+esc(change.level)+'">'+
+   '<summary aria-label="'+esc(scope+' · '+season(car)+' · '+change.label)+'">! '+esc(season(car)+' · '+change.label)+'</summary>'+
+   '<div class="season-field-note"><strong>'+esc(change.title)+'</strong>'+source(change)+'</div></details>';
+ }
  function button(mark,target,dir,label,id) {
   const title=target?label+' → '+target:label+' · 无可用档位';
   return '<button type="button" data-field="'+esc(id)+'" data-dir="'+dir+'" aria-label="'+esc(title)+'" title="'+esc(title)+'" '+(target?'':'disabled')+'>'+mark+'</button>';
@@ -45,5 +58,5 @@ const garageSteps = (() => {
    button('−',step.prev,-1,label+' 上一档',id)+'<output class="value">'+esc(step.current)+'</output>'+
    button('＋',step.next,1,label+' 下一档',id)+'</span>';
  }
- return {ready,configure,notice,notesStatus,value,bounds,status,controls,noStep};
+ return {ready,configure,notice,notesStatus,value,bounds,status,controls,noStep,season,changes,fieldChange,tech,source,changeBadge,esc};
 })();

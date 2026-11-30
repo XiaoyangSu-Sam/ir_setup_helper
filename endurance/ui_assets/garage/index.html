@@ -9,7 +9,11 @@
 <header class="wheel-head"><h2 id="sw-wheels-title">四轮设定 <small>WHEEL SETUP</small></h2><div class="wheel-switch" aria-label="四轮数据类别" role="group"><button type="button" data-mode="chassis" aria-pressed="true">底盘</button><button type="button" data-mode="tires" aria-pressed="false">轮胎</button></div></header>
 <table class="wheel-table"><thead><tr><th scope="col">项目</th><th scope="col">左前 <span>LF</span></th><th scope="col">右前 <span>RF</span></th><th scope="col">左后 <span>LR</span></th><th scope="col">右后 <span>RR</span></th></tr></thead><tbody id="sw-wheelrows"></tbody></table></section>
 <footer><span><i></i> <span id="sw-origin"></span></span><span id="sw-context"></span><span id="sw-season" role="status"></span></footer></section>
-<dialog id="edit-popup"><form method="dialog"><div class="dlg-head"><span>GARAGE</span><button aria-label="关闭">×</button></div><p id="edit-path"></p><h2 id="edit-name"></h2><p id="edit-tip"></p><div id="edit-steps"></div><p id="edit-base"></p><p id="edit-evidence"></p><div class="dlg-actions"><button type="button" id="go-game">定位到 iRacing 对照 ↗</button><button>完成</button></div></form></dialog><div id="editors"><div id="p992" lang="zh-CN">
+<div class="garage-guides">
+ <details id="garage-changes" hidden><summary id="garage-changes-title">本赛季改动</summary><p>红色「重点复核」用于官方注明大幅改动，或已证实的档位和车检限值变化。绿色「小幅改动」用于官方注明的小改动。琥珀色表示改动幅度未公布。</p><div id="garage-changes-content"></div></details>
+ <details id="garage-tech" hidden><summary>车检与最低车高</summary><div id="garage-tech-content"></div></details>
+</div>
+<dialog id="edit-popup"><form method="dialog"><div class="dlg-head"><span>GARAGE</span><button aria-label="关闭">×</button></div><p id="edit-path"></p><h2 id="edit-name"></h2><p id="edit-tip"></p><div id="edit-steps"></div><p id="edit-base"></p><p id="edit-evidence"></p><div id="edit-season"></div><div class="dlg-actions"><button type="button" id="go-game">定位到 iRacing 对照 ↗</button><button>完成</button></div></form></dialog><div id="editors"><div id="p992" lang="zh-CN">
 
 <div class="pilot"><div class="pilotbar"><strong>从驾驶感受开始</strong><label>调教模式 <select id="raceMode"><option value="open">开放调教</option><option value="fixed">固定调教 · 只读</option></select></label></div><div id="symptoms" aria-label="选择驾驶感受"></div><div id="pilotAdvice" aria-live="polite"></div></div>
 

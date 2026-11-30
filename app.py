@@ -34,7 +34,7 @@ from endurance.ui_timing_wall import render_timing_wall
 from endurance.ui_tools import open_registration, show_registration, show_updates
 from endurance.ui_theme import CURRENT, REFERENCE, WARNING, app_css, show_chart
 from endurance.ui_video_reference import choose_video_reference, render_video_comparison
-from endurance.vehicle_season import CAR_NAMES, FIELD_NAMES, load_season, vehicle_status
+from endurance.vehicle_season import CAR_NAMES, CHANGE_LEVELS, FIELD_NAMES, load_season, vehicle_status
 
 st.set_page_config(page_title="耐力调教 · Endurance Lab", page_icon="🏁", layout="wide")
 st.html(app_css())
@@ -276,6 +276,7 @@ def show_vehicle_info():
         else:
             st.success(f"版本匹配 · 车辆包 {car_data['component']}")
         for change in (*car_data["changes"], *season["shared"]):
+            st.markdown(f"**{change['title']} · {CHANGE_LEVELS[change['level']]}**")
             st.write(change["text"])
             st.markdown(f"[iRacing {change['build']} 更新公告]({season['releases'][change['build']]})")
         st.caption(car_data["notes_status"])
@@ -283,6 +284,11 @@ def show_vehicle_info():
         with st.expander("本赛季官方公告"):
             for build, url in sorted(season["releases"].items(), reverse=True):
                 st.markdown(f"[iRacing {build}]({url})")
+        with st.expander("车检与最低车高"):
+            for entry in (*season["tech"], *car_data["tech"]):
+                st.markdown(f"**{entry['title']}**")
+                st.write(entry["text"])
+                st.markdown(f"[查看官方资料]({entry['url']})")
         with st.expander("档位资料与待复核项"):
             rows = [
                 {"参数": FIELD_NAMES.get(field, field), "状态": "手册已复核" if rule["basis"] == "manual" else "Garage 已复核",

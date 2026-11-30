@@ -36,6 +36,33 @@ def test_pack_rejects_pending_rules_and_unofficial_sources():
     ferrari["rules"]["tc"] = ferrari["rules"]["throttle"]
     with pytest.raises(ValueError, match="待复核"):
         validate_season(candidate)
+
+
+def test_season_highlights_and_tech_sources_survive_build_mismatch():
+    pack = load_season()
+    profiles = workbench_season(pack, {"build": "2027.01.01.01"})
+    ferrari, porsche = profiles["ferrari"], profiles["porsche"]
+    assert ferrari["blocked"] and not ferrari["rules"]
+    rear = next(item for item in ferrari["changes"] if "lrh" in item["fields"])
+    assert rear["level"] == "unknown"
+    assert "rrh" in rear["fields"] and "lfh" not in rear["fields"]
+    assert rear["url"] == pack["releases"][rear["build"]]
+    assert not any("lrh" in item["fields"] for item in porsche["changes"])
+    assert any(item["level"] == "limited" for item in ferrari["changes"])
+    assert any("分流板" in item["text"] for item in ferrari["tech"])
+    assert any("70 mm" in item["text"] for item in ferrari["tech"])
+    assert not any("92.5 mm" in item["text"] for item in porsche["tech"])
+
+
+def test_pack_rejects_unreviewed_highlight_and_unofficial_tech_link():
+    candidate = deepcopy(load_season())
+    candidate["cars"]["ferrari296gt3"]["changes"][0]["level"] = "guess"
+    with pytest.raises(ValueError, match="改动级别"):
+        validate_season(candidate)
+    candidate = deepcopy(load_season())
+    candidate["tech"][0]["url"] = "https://example.org/tech"
+    with pytest.raises(ValueError, match="车检资料"):
+        validate_season(candidate)
     candidate = deepcopy(load_season())
     candidate["cars"]["ferrari296gt3"]["manual"] = "https://www.iracing.com.example.org/car.pdf"
     with pytest.raises(ValueError, match="官方手册"):

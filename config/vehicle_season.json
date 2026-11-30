@@ -19,7 +19,22 @@
   "shared": [
     {
       "build": "2026.09.09.01",
+      "title": "GT3 进站流程与官方设置",
+      "level": "unknown",
+      "fields": [],
       "text": "GT3 默认规则下，先完成加油再动防倾杆或尾翼，尾翼可与防倾杆和换胎同时调整；加油和换胎期间不能修车。此版本还改了进站换胎流程、更新了官方调教，并修复了组队换手后可能沿用雨胎 TC 设置的问题。"
+    }
+  ],
+  "tech": [
+    {
+      "title": "先看车检结果和对应字段",
+      "url": "https://support.iracing.com/support/solutions/articles/31000151810-failed-tech",
+      "text": "在本场 Garage 应用设置后，等 Tech Inspection 完成。Passed Tech 表示该设置通过本场检查。出现 Failed Tech 时，查看高亮字段旁的提示文字。黄色警告或红色感叹号的通用含义未获官方确认，只有图标或颜色时，结果待核实。"
+    },
+    {
+      "title": "GT3 最低车高的测量位置",
+      "url": "https://support.iracing.com/support/solutions/articles/31000176558-2025-season-3-release-notes-2024-06-10-01-",
+      "text": "按 2025 S3 GT3 公告，最低车高取前分流板和车高读数中的最低点。车高报警时，先核对 CHASSIS 的静态车高和前分流板高度，以及目标场次用的油量。"
     }
   ],
   "cars": {
@@ -28,7 +43,13 @@
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf",
       "manual_sha256": "a852541b361d204294251d7c321bdfa909c134d806c8febf77d5f1ba99a7f2c0",
       "changes": [
-        {"build": "2026.09.09.01", "text": "S4 BoP 降低了空气阻力与下压力，燃油效率略降。官方同时更新了后悬架，公告未列出新的车库档位。"}
+        {"build": "2026.09.09.01", "title": "后悬架", "level": "unknown", "fields": ["lrh", "rrh", "lrsp", "rrsp", "lrgap", "rrgap"], "text": "S4 更新了后悬架系统。高亮的是相关后轴项目。公告没有公布单个字段的变化、档位或车检限值。"},
+        {"build": "2026.09.09.01", "title": "空气动力（BoP）", "level": "unknown", "fields": ["wing"], "text": "S4 降低了空气阻力和下压力。公告未给出尾翼档位变动。"},
+        {"build": "2026.09.09.01", "title": "燃油效率（BoP）", "level": "limited", "fields": [], "text": "官方称燃油效率略有降低。"}
+      ],
+      "tech": [
+        {"title": "历史手册 · Ferrari 通用后静态车高", "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=17", "text": "2024 年手册列出 50.0–92.5 mm。本版本后悬架已更新，当前场次限值待 Garage 核对。"},
+        {"title": "历史手册 · Ferrari 纽北官方基准", "url": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf#page=21", "text": "手册的 nurburgring_ 官方设置按 70 mm 最低车高制作，只用于包括 Nordschleife 的布局。应用时以本场车检为准。"}
       ],
       "notes_status": "本赛季 Garage NOTES 原文待复查。历史手册可用于了解仪表、参数作用和基准设置。",
       "pending": {
@@ -60,8 +81,12 @@
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf",
       "manual_sha256": "0244f2ee03a8e81da7011019d80bc7aa8bfca6633c2d1f9b5a3988eefe84c01a",
       "changes": [
-        {"build": "2026.09.09.01", "text": "S4 BoP 增加了下压力；除高速工况外，阻力降低。发动机扭矩和燃油效率降低，官方调教也已更新。"},
-        {"build": "2026.10.01.01", "text": "调整了进站限速器的提示触发阈值。"}
+        {"build": "2026.09.09.01", "title": "空气动力（BoP）", "level": "unknown", "fields": ["wing"], "text": "S4 增加了下压力，除高速工况外阻力降低。公告未给出尾翼档位变动。"},
+        {"build": "2026.09.09.01", "title": "发动机与官方设置", "level": "unknown", "fields": [], "text": "发动机扭矩和燃油效率降低，官方调教已更新。公告未列出各设置值。"},
+        {"build": "2026.10.01.01", "title": "进站限速器", "level": "unknown", "fields": [], "text": "调整了进站限速器的超速提示触发阈值。"}
+      ],
+      "tech": [
+        {"title": "Porsche 911 GT3 R (992) · 前后静态车高", "url": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf#page=18", "text": "车型手册解释了前后静态车高和弹簧座调整，未列出当前场次的车检限值。请在目标布局加载官方设置，再到 CHASSIS 核对本场提示。"}
       ],
       "notes_status": "本赛季 Garage NOTES 原文待复查。车型手册第 12 页有 TC / ABS 灯号说明，当前显示以游戏为准。",
       "pending": {

@@ -367,7 +367,9 @@ function mountFerrari(root,onUpdate){
   const order=tab===0?['TIRE TYPE',...cornerOrder,'AERO BALANCE CALC']:['FRONT, BRAKES, LIGHTS','IN-CAR ADJUSTMENTS',...cornerOrder,'REAR','GEARS / DIFFERENTIAL'];
   for(const {group,entries} of groups.filter(g=>g.tab===tab).sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group))){
    const section=document.createElement('section'),h=document.createElement('h3');h.textContent=group;section.append(h);
-   for(const f of entries){const row=document.createElement('div'),label=document.createElement('span'),v=document.createElement('span');row.className='f-row';label.textContent=f.label+' · '+f.zh;v.textContent=meta(f.id).value;
+   for(const f of entries){const row=document.createElement('div'),label=document.createElement('div'),v=document.createElement('span');row.className='f-row';label.textContent=f.label+' · '+f.zh;v.textContent=meta(f.id).value;
+    const change=garageSteps.fieldChange('ferrari',f.id);
+    if(change){row.dataset.changeLevel=change.level;label.insertAdjacentHTML('beforeend',garageSteps.changeBadge('ferrari',change,f.zh))}
     if(f.label==='% Front downforce'){if(['wing','frh','aeroRearHeight'].some(k=>draft.has(k)))v.textContent='待游戏计算'}
     if(!f.reading){v.innerHTML=garageSteps.controls(f.id,f.zh||f.label,meta(f.id).steps);v.classList.toggle('modified',draft.has(f.id))}
     row.append(label,v);section.append(row)

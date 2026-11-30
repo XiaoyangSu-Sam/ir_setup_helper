@@ -46,6 +46,16 @@ function documents(){
  q('#sw-manual').href=c.manual;const names=files.get(contextKey())||[];
  q('#sw-filelist').textContent=names.length?names.join('　/　'):'已收录官方车型手册';q('#sw-upload').value='';
 }
+function renderGuides(){
+ const car=state.car,changes=garageSteps.changes(car),tech=garageSteps.tech(car),esc=garageSteps.esc;
+ q('#garage-changes').hidden=!changes.length;
+ q('#garage-changes-title').textContent=garageSteps.season(car)+' · 本赛季改动';
+ q('#garage-changes-content').innerHTML=changes.map(item=>
+  '<section data-change-level="'+esc(item.level)+'"><strong>'+esc(item.title)+'</strong> · '+esc(item.label)+garageSteps.source(item)+'</section>'
+ ).join('');
+ q('#garage-tech').hidden=!tech.length;
+ q('#garage-tech-content').innerHTML=tech.map(item=>'<section><strong>'+esc(item.title)+'</strong>'+garageSteps.source(item)+'</section>').join('');
+}
 function summary(){
  const c=cars[state.car];q('#sw-make').textContent=c.make;q('#sw-title').innerHTML=c.model;
  q('#sw-left').innerHTML=metric('COLD PRESSURE','冷胎压 · 四轮',c.pressure,'kPa')+metric('BRAKE BIAS','前轮刹车比例',c.bias,'%');
@@ -55,7 +65,7 @@ function summary(){
  renderSetup();
  q('#sw-origin').textContent=c.origin;q('#sw-context').textContent=state.track==='general'?'GENERAL · 通用':'SEBRING · INTERNATIONAL';
  q('#sw-season').textContent=garageSteps.notice(state.car);
- activateCar();documents();
+ activateCar();documents();renderGuides();
 }
 q('#sw-car').addEventListener('change',e=>{state.car=e.target.value;summary()});
 q('#sw-track').addEventListener('change',e=>{state.track=e.target.value;summary()});
@@ -115,8 +125,13 @@ function paintDashboard(){
  registers[4].querySelector('b').replaceChildren(editButton('frh','行驶中前车高',compact(m('frh'))),' / ',editButton('aeroRearHeight','行驶中后车高',compact(m('aeroRearHeight'))),' mm');
  const suffixes=wheelMode==='chassis'?['h',null,'sp','gap','cam']:['p'];
  for(const [i,suffix] of suffixes.entries()){if(!suffix)continue;const tr=q('#sw-wheelrows').rows[i];
+  let related;
   wheelCodes.forEach((code,j)=>{const id=code+suffix,v=m(id);if(!v)return;
-   const value=v.value.replace(/\s*(N\/mm|mm|deg|kPa)$/,'');tr.cells[j+1].replaceChildren(editButton(id,['左前','右前','左后','右后'][j]+v.zh,value))})
+   const cell=tr.cells[j+1],change=garageSteps.fieldChange(state.car,id);
+   const value=v.value.replace(/\s*(N\/mm|mm|deg|kPa)$/,'');cell.replaceChildren(editButton(id,['左前','右前','左后','右后'][j]+v.zh,value));
+   if(change){cell.dataset.changeLevel=change.level;related=change}
+  });
+  if(related){tr.cells[0].dataset.changeLevel=related.level;tr.cells[0].insertAdjacentHTML('beforeend',garageSteps.changeBadge(state.car,related))}
  }
  q('#sw-origin').textContent=c.origin+(api.fields().some(v=>v.dirty)?' · 已试调':'');
 }
@@ -131,6 +146,8 @@ function paintEdit(id){
   const link=document.createElement('a');link.href=m.steps.url;link.target='_blank';link.rel='noopener';link.textContent='查阅依据 ↗';
   evidence.append(' · ',link);
  }
+ const change=garageSteps.fieldChange(state.car,id);
+ q('#edit-season').innerHTML=change?garageSteps.changeBadge(state.car,change):'';
 }
 function openEdit(id){
  if(!current().meta(id))return;

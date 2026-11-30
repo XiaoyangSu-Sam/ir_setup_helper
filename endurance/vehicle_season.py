@@ -24,6 +24,7 @@ FIELD_NAMES = {
 }
 SEASON_PATH = ROOT / "config" / "vehicle_season.json"
 SHA256 = re.compile(r"[a-f0-9]{64}")
+CHANGE_LEVELS = {"major": "重点复核", "limited": "小幅改动", "unknown": "幅度未公布"}
 
 
 def official_url(value):
@@ -54,8 +55,17 @@ def validate_season(pack):
             raise ValueError("官方手册复核记录缺少文件校验值。")
         if set(data["rules"]) & set(data["pending"]):
             raise ValueError("待复核参数不能同时开放档位。")
-        if any(change["build"] not in release_sources for change in (*pack["shared"], *data["changes"])):
-            raise ValueError("更新摘要必须对应一条官方公告。")
+        for change in (*pack["shared"], *data["changes"]):
+            if change["build"] not in release_sources:
+                raise ValueError("更新摘要必须对应一条官方公告。")
+            if change["level"] not in CHANGE_LEVELS or not change["title"] or not change["text"]:
+                raise ValueError("更新摘要缺少已复核的改动级别或说明。")
+            fields = change["fields"]
+            if not isinstance(fields, list) or any(not re.fullmatch(r"[a-zA-Z0-9]+", field) for field in fields):
+                raise ValueError("更新摘要缺少可识别的工作台字段。")
+        for entry in (*pack["tech"], *data["tech"]):
+            if not entry["title"] or not entry["text"] or not official_url(entry["url"]):
+                raise ValueError("车检资料必须链接到官方来源。")
         for rule in data["rules"].values():
             values = rule["values"]
             if len(values) < 2 or any(not isinstance(v, str) or not v.strip() for v in values) or len(set(values)) != len(values):
@@ -114,5 +124,11 @@ def workbench_season(pack, installed):
             "rules": {} if problem else data["rules"],
             "pending": data["pending"],
             "notes_status": data["notes_status"],
+            "season": pack["season"],
+            "changes": [
+                {**change, "url": pack["releases"][change["build"]], "label": CHANGE_LEVELS[change["level"]]}
+                for change in (*data["changes"], *pack["shared"])
+            ],
+            "tech": [*pack["tech"], *data["tech"]],
         }
     return result

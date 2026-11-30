@@ -76,9 +76,10 @@ const terms = {
 };
 const termFor=(label,id)=>terms[id]??terms[label];
 let tipCount=0;
-function fieldLabel(label,id){
+function fieldLabel(label,id,change){
  const [zh,hint]=termFor(label,id),key='p992-tip-'+(++tipCount);
- return '<span class="fieldname"><span lang="en">'+esc(label)+'</span><span class="zhline"><span>'+esc(zh)+'</span><button type="button" class="info" aria-label="'+esc(zh)+'说明" aria-describedby="'+key+'">!</button><span class="hint" role="tooltip" id="'+key+'" hidden>'+esc(hint)+'</span></span></span>';
+ return '<div class="fieldname"><span lang="en">'+esc(label)+'</span><span class="zhline"><span>'+esc(zh)+'</span><button type="button" class="info" aria-label="'+esc(zh)+'说明" aria-describedby="'+key+'">!</button><span class="hint" role="tooltip" id="'+key+'" hidden>'+esc(hint)+'</span></span>'+
+ (change?garageSteps.changeBadge('porsche',change,zh):'')+'</div>';
 }
 const headingLabel=t=>'<span lang="en">'+esc(t)+'</span><span class="zh-heading">'+esc(headings[t])+'</span>';
 let activeInfo=null;
@@ -93,7 +94,8 @@ root.addEventListener('keydown',e=>{if(e.key==='Escape')hideInfo()});
 
 const row=id=>{
  const v=fields.get(id),label=full(id)+' · '+termFor(v.label,id)[0];
- return '<div class="row '+(get(id)?'changed':'')+'">'+fieldLabel(v.label,id)+garageSteps.controls(id,label,stepStatus(id))+'</div>';
+ const change=garageSteps.fieldChange('porsche',id);
+ return '<div class="row '+(get(id)?'changed':'')+'"'+(change?' data-change-level="'+change.level+'"':'')+'>'+fieldLabel(v.label,id,change)+garageSteps.controls(id,label,stepStatus(id))+'</div>';
 };
 const ro=(l,v)=>'<div class="row">'+fieldLabel(l)+'<span class="reading">'+v+'</span></div>';
 const group=(t,body)=>'<div class="group"><h3>'+headingLabel(t)+'</h3>'+body+'</div>';

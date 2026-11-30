@@ -107,6 +107,20 @@
 #gt-swatch .f-groups h3{font:600 16px SwRaj,monospace;color:#9ed9cc;margin:0 0 4px}
 #gt-swatch .f-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #34413f;font-size:13px}
 #gt-swatch .f-row button{font:600 16px SwRaj,monospace;padding:3px 7px}
+#gt-swatch [data-change-level="unknown"]{--update-ink:#efc580;--update-fill:#c68b2929}
+#gt-swatch [data-change-level="limited"]{--update-ink:#aee4a0;--update-fill:#51934630}
+#gt-swatch [data-change-level="major"]{--update-ink:#ffb0ad;--update-fill:#ad434735}
+#gt-swatch .wheel-table [data-change-level],#gt-swatch .row[data-change-level],#gt-swatch .f-row[data-change-level],#gt-swatch #garage-changes-content section{background:var(--update-fill);box-shadow:inset 2px 0 var(--update-ink)}
+#gt-swatch .row[data-change-level],#gt-swatch .f-row[data-change-level]{padding-inline:7px}
+#gt-swatch details.season-field{margin:3px 0;max-width:100%;font-size:11px;text-align:left}
+#gt-swatch .season-field summary{cursor:pointer;color:var(--update-ink);font-weight:700}
+#gt-swatch .season-field-note{padding:6px 5px;font-size:12px;line-height:1.5;font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+#gt-swatch .season-field-note a,#gt-swatch .garage-guides a{color:var(--teal)}
+#gt-swatch .season-field-note p,#gt-swatch .garage-guides p{margin:5px 0 0;line-height:1.55}
+#gt-swatch .garage-guides{margin:12px 14px;display:grid;gap:8px;font-size:13px}
+#gt-swatch .garage-guides details{border:1px solid #344747;border-radius:4px;padding:8px 11px;background:#142020}
+#gt-swatch .garage-guides summary{color:#b4e8de;cursor:pointer;font-weight:650}
+#gt-swatch .garage-guides section{margin-top:8px;padding:6px 9px}
 #gt-swatch .modified{color:#89e6c9}
 #gt-swatch .f-axis{display:grid;grid-template-columns:minmax(95px,1fr) minmax(45px,3fr) auto;gap:10px;align-items:center;margin:13px 0}
 #gt-swatch .f-axis span{font-size:12px;color:#adbfba}
